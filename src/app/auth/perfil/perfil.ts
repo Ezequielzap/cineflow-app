@@ -165,90 +165,100 @@ export class Perfil implements OnInit {
         this.editDiasVacaciones.set(usuarioData.dias_vacaciones ?? user.user_metadata?.['dias_vacaciones'] ?? 14);
       }
 
-      // 2. Cargar historial de órdenes del usuario vinculadas con items_entrada y función
-      const { data: ordenesData } = await this.supabase
-        .from('ordenes_compra')
-        .select('*, items_entrada(id, butaca_id, precio_unitario, funciones(id, fecha_hora_inicio, formato, idioma, sala_id, salas(nombre), peliculas(id, titulo, imagen_url)), butacas(fila, columna, tipo))')
-        .eq('usuario_id', user.id)
-        .order('fecha_compra', { ascending: false });
+      const esCliente = !usuarioData?.rol || usuarioData.rol === 'CLIENTE';
 
-      if (ordenesData) {
-        const mapeadas: OrdenUsuario[] = ordenesData.map((o: any) => {
-          const primerItem = o.items_entrada?.[0];
-          const func = primerItem?.funciones;
-          const fechaInicio = func?.fecha_hora_inicio;
-          const salaNombre = func?.salas?.nombre || 'Sala 1';
-          const poster = func?.peliculas?.imagen_url || o.imagen_url;
+      if (esCliente) {
+        // 2. Cargar historial de órdenes del usuario vinculadas con items_entrada y función
+        const { data: ordenesData } = await this.supabase
+          .from('ordenes_compra')
+          .select('*, items_entrada(id, butaca_id, precio_unitario, funciones(id, fecha_hora_inicio, formato, idioma, sala_id, salas(nombre), peliculas(id, titulo, imagen_url)), butacas(fila, columna, tipo))')
+          .eq('usuario_id', user.id)
+          .order('fecha_compra', { ascending: false });
 
-          const evaluacion = this.evaluarCancelacion(o, fechaInicio);
+        if (ordenesData) {
+          const mapeadas: OrdenUsuario[] = ordenesData.map((o: any) => {
+            const primerItem = o.items_entrada?.[0];
+            const func = primerItem?.funciones;
+            const fechaInicio = func?.fecha_hora_inicio;
+            const salaNombre = func?.salas?.nombre || 'Sala 1';
+            const poster = func?.peliculas?.imagen_url || o.imagen_url;
 
-          return {
-            id: o.id,
-            total: o.total,
-            descuento_aplicado: o.descuento_aplicado || 0,
-            credito_usado: o.credito_usado || 0,
-            estado: o.estado as 'PAGADA' | 'CANCELADA',
-            qr_code: o.qr_code,
-            codigo_manual: o.codigo_manual,
-            entrada_validada: o.entrada_validada,
-            candy_entregado: o.candy_entregado,
-            fecha_compra: o.fecha_compra,
-            pelicula_titulo: o.pelicula_titulo || func?.peliculas?.titulo || 'Película',
-            funcion_horario: o.funcion_horario || (func ? `${func.formato} ${func.idioma}` : ''),
-            butacas_texto: o.butacas_texto,
-            imagen_url: poster,
-            fecha_hora_inicio: fechaInicio,
-            sala_nombre: salaNombre,
-            puedeCancelar: evaluacion.puede,
-            motivoNoCancelable: evaluacion.motivo
-          };
-        });
+            const evaluacion = this.evaluarCancelacion(o, fechaInicio);
 
-        this.ordenes.set(mapeadas);
+            return {
+              id: o.id,
+              total: o.total,
+              descuento_aplicado: o.descuento_aplicado || 0,
+              credito_usado: o.credito_usado || 0,
+              estado: o.estado as 'PAGADA' | 'CANCELADA',
+              qr_code: o.qr_code,
+              codigo_manual: o.codigo_manual,
+              entrada_validada: o.entrada_validada,
+              candy_entregado: o.candy_entregado,
+              fecha_compra: o.fecha_compra,
+              pelicula_titulo: o.pelicula_titulo || func?.peliculas?.titulo || 'Película',
+              funcion_horario: o.funcion_horario || (func ? `${func.formato} ${func.idioma}` : ''),
+              butacas_texto: o.butacas_texto,
+              imagen_url: poster,
+              fecha_hora_inicio: fechaInicio,
+              sala_nombre: salaNombre,
+              puedeCancelar: evaluacion.puede,
+              motivoNoCancelable: evaluacion.motivo
+            };
+          });
 
-        // RF-32: Procesar galería de "Mis Películas" asistidas
-        const resenasUsuario = await this.resenaService.obtenerPorUsuario(user.id);
-        const { data: todasPeliculas } = await this.supabase.from('peliculas').select('id, titulo, imagen_url');
+          this.ordenes.set(mapeadas);
 
-        const peliculasMap = new Map<string, PeliculaHistorial>();
-        for (const o of ordenesData) {
-          if (o.estado !== 'PAGADA') continue;
-          const tit = (o.pelicula_titulo || '').trim();
-          if (!tit || tit.toLowerCase().includes('solo confitería') || tit.toLowerCase().includes('candy bar')) continue;
+          // RF-32: Procesar galería de "Mis Películas" asistidas
+          const resenasUsuario = await this.resenaService.obtenerPorUsuario(user.id);
+          const { data: todasPeliculas } = await this.supabase.from('peliculas').select('id, titulo, imagen_url');
 
-          const func = o.items_entrada?.[0]?.funciones;
-          const peliDb = todasPeliculas?.find(p => p.titulo.toLowerCase() === tit.toLowerCase());
-          const peliId = func?.peliculas?.id || peliDb?.id;
-          const imgUrl = func?.peliculas?.imagen_url || peliDb?.imagen_url || o.imagen_url || 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500';
-          const fechaFunc = func?.fecha_hora_inicio || o.fecha_compra;
-          const formatoIdioma = o.funcion_horario || (func ? `${func.formato} ${func.idioma}` : '');
-          const clave = peliId || tit.toLowerCase();
+          const peliculasMap = new Map<string, PeliculaHistorial>();
+          for (const o of ordenesData) {
+            if (o.estado !== 'PAGADA') continue;
+            const tit = (o.pelicula_titulo || '').trim();
+            if (!tit || tit.toLowerCase().includes('solo confitería') || tit.toLowerCase().includes('candy bar')) continue;
 
-          if (!peliculasMap.has(clave)) {
-            const resenaExistente = peliId 
-              ? resenasUsuario.find(r => r.pelicula_id === peliId)
-              : null;
+            const func = o.items_entrada?.[0]?.funciones;
+            const peliDb = todasPeliculas?.find(p => p.titulo.toLowerCase() === tit.toLowerCase());
+            const peliId = func?.peliculas?.id || peliDb?.id;
+            const imgUrl = func?.peliculas?.imagen_url || peliDb?.imagen_url || o.imagen_url || 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500';
+            const fechaFunc = func?.fecha_hora_inicio || o.fecha_compra;
+            const formatoIdioma = o.funcion_horario || (func ? `${func.formato} ${func.idioma}` : '');
+            const clave = peliId || tit.toLowerCase();
 
-            peliculasMap.set(clave, {
-              peliculaId: peliId,
-              peliculaTitulo: tit,
-              imagenUrl: imgUrl,
-              formatoIdioma: formatoIdioma,
-              fechaUltimaFuncion: fechaFunc,
-              cantidadEntradas: o.items_entrada?.length || 1,
-              resena: resenaExistente || null
-            });
-          } else {
-            const entry = peliculasMap.get(clave)!;
-            entry.cantidadEntradas += (o.items_entrada?.length || 1);
+            if (!peliculasMap.has(clave)) {
+              const resenaExistente = peliId 
+                ? resenasUsuario.find(r => r.pelicula_id === peliId)
+                : null;
+
+              peliculasMap.set(clave, {
+                peliculaId: peliId,
+                peliculaTitulo: tit,
+                imagenUrl: imgUrl,
+                formatoIdioma: formatoIdioma,
+                fechaUltimaFuncion: fechaFunc,
+                cantidadEntradas: o.items_entrada?.length || 1,
+                resena: resenaExistente || null
+              });
+            } else {
+              const entry = peliculasMap.get(clave)!;
+              entry.cantidadEntradas += (o.items_entrada?.length || 1);
+            }
           }
+          this.misPeliculas.set(Array.from(peliculasMap.values()));
         }
-        this.misPeliculas.set(Array.from(peliculasMap.values()));
-      }
 
-      // 3. Cargar cupones activos del sistema
-      const cuponesDb = await this.cuponService.obtenerCuponesActivos();
-      this.cupones.set(cuponesDb);
+        // 3. Cargar cupones activos del sistema
+        const cuponesDb = await this.cuponService.obtenerCuponesActivos();
+        this.cupones.set(cuponesDb);
+      } else {
+        // Para roles EMPLEADO y ADMIN, aislar completamente de información de cliente
+        this.ordenes.set([]);
+        this.misPeliculas.set([]);
+        this.cupones.set([]);
+        this.tabActivo.set('DATOS');
+      }
     } catch (err: any) {
       console.error(err);
       this.mensajeError.set('Error al cargar la información del perfil.');

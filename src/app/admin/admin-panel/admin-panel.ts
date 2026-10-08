@@ -1,0 +1,311 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { AdminService, PeliculaAdmin, FuncionAdmin, ProductoCandyAdmin, CuponAdmin } from '../../core/services/admin.service';
+import { AuthService } from '../../core/services/auth';
+
+@Component({
+  selector: 'app-admin-panel',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink, DatePipe, DecimalPipe],
+  templateUrl: './admin-panel.html',
+  styleUrl: './admin-panel.css'
+})
+export class AdminPanel implements OnInit {
+  readonly adminService = inject(AdminService);
+  readonly authService = inject(AuthService);
+
+  // Tab activo del panel
+  tabActivo = signal<'PELICULAS' | 'FUNCIONES' | 'CANDY' | 'CUPONES' | 'METRICAS'>('PELICULAS');
+
+  // Modales
+  modalPeliculaAbierto = signal<boolean>(false);
+  modalFuncionAbierto = signal<boolean>(false);
+  modalCandyAbierto = signal<boolean>(false);
+  modalCuponAbierto = signal<boolean>(false);
+
+  // Formulario Película
+  formPeliculaId = signal<string | null>(null);
+  formTitulo = signal<string>('');
+  formSinopsis = signal<string>('');
+  formDuracion = signal<number>(120);
+  formImagenUrl = signal<string>('');
+  formGeneros = signal<string>('Acción, Aventura');
+  formClasificacion = signal<string>('+13');
+  formFormatos = signal<string>('2D, 3D');
+  formIdiomas = signal<string>('Castellano, Subtitulado');
+  formFechaEstreno = signal<string>('2026-10-15');
+  formEnPreventa = signal<boolean>(false);
+  formPrecioPreventa = signal<number>(5500);
+
+  // Formulario Función
+  formFuncionPeliculaId = signal<string>('');
+  formFuncionSalaId = signal<string>('');
+  formFuncionFechaHora = signal<string>('');
+  formFuncionFormato = signal<string>('2D');
+  formFuncionIdioma = signal<string>('Castellano');
+  formFuncionPrecio = signal<number>(5000);
+
+  // Formulario Candy
+  formCandyId = signal<string | null>(null);
+  formCandyNombre = signal<string>('');
+  formCandyDescripcion = signal<string>('');
+  formCandyCategoria = signal<'COMBOS' | 'POCHOCLOS' | 'BEBIDAS'>('COMBOS');
+  formCandyPrecio = signal<number>(4500);
+  formCandyPuntos = signal<number>(4500);
+  formCandyImagenUrl = signal<string>('');
+
+  // Formulario Cupón
+  formCuponCodigo = signal<string>('');
+  formCuponDescuento = signal<number>(20);
+
+  // Mensajes feedback
+  feedbackExito = signal<string | null>(null);
+  feedbackError = signal<string | null>(null);
+
+  ngOnInit(): void {
+    this.cargarDatosGenerales();
+  }
+
+  setTab(tab: 'PELICULAS' | 'FUNCIONES' | 'CANDY' | 'CUPONES' | 'METRICAS'): void {
+    this.tabActivo.set(tab);
+    this.feedbackExito.set(null);
+    this.feedbackError.set(null);
+
+    if (tab === 'METRICAS') {
+      this.adminService.cargarMetricas();
+      this.adminService.cargarLogsAuditoria();
+    }
+  }
+
+  async cargarDatosGenerales(): Promise<void> {
+    await Promise.all([
+      this.adminService.cargarPeliculas(),
+      this.adminService.cargarSalas(),
+      this.adminService.cargarFunciones(),
+      this.adminService.cargarProductosCandy(),
+      this.adminService.cargarCupones()
+    ]);
+  }
+
+  // ================= ACCIONES PELÍCULAS =================
+  abrirModalNuevaPelicula(): void {
+    this.formPeliculaId.set(null);
+    this.formTitulo.set('');
+    this.formSinopsis.set('');
+    this.formDuracion.set(120);
+    this.formImagenUrl.set('');
+    this.formGeneros.set('Acción, Aventura');
+    this.formClasificacion.set('+13');
+    this.formFormatos.set('2D, 3D');
+    this.formIdiomas.set('Castellano, Subtitulado');
+    this.formFechaEstreno.set(new Date().toISOString().split('T')[0]);
+    this.formEnPreventa.set(false);
+    this.formPrecioPreventa.set(5500);
+    this.modalPeliculaAbierto.set(true);
+  }
+
+  abrirModalEditarPelicula(p: PeliculaAdmin): void {
+    this.formPeliculaId.set(p.id);
+    this.formTitulo.set(p.titulo);
+    this.formSinopsis.set(p.sinopsis || '');
+    this.formDuracion.set(p.duracion_minutos || 120);
+    this.formImagenUrl.set(p.imagen_url || '');
+    this.formGeneros.set(Array.isArray(p.generos) ? p.generos.join(', ') : (p.generos || ''));
+    this.formClasificacion.set(p.clasificacion || '+13');
+    this.formFormatos.set(Array.isArray(p.formato) ? p.formato.join(', ') : (p.formato || '2D'));
+    this.formIdiomas.set(Array.isArray(p.idioma) ? p.idioma.join(', ') : (p.idioma || 'Castellano'));
+    this.formFechaEstreno.set(p.fecha_estreno ? p.fecha_estreno.split('T')[0] : '');
+    this.formEnPreventa.set(Boolean(p.en_preventa));
+    this.formPrecioPreventa.set(p.precio_preventa || 5500);
+    this.modalPeliculaAbierto.set(true);
+  }
+
+  async guardarPelicula(): Promise<void> {
+    if (!this.formTitulo().trim()) {
+      this.feedbackError.set('El título de la película es obligatorio.');
+      return;
+    }
+
+    const generosArray = this.formGeneros().split(',').map(g => g.trim()).filter(Boolean);
+    const formatosArray = this.formFormatos().split(',').map(f => f.trim()).filter(Boolean);
+    const idiomasArray = this.formIdiomas().split(',').map(i => i.trim()).filter(Boolean);
+
+    const payload: any = {
+      titulo: this.formTitulo().trim(),
+      sinopsis: this.formSinopsis().trim(),
+      duracion_minutos: Number(this.formDuracion()) || 120,
+      imagen_url: this.formImagenUrl().trim() || 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500',
+      generos: generosArray,
+      clasificacion: this.formClasificacion(),
+      formato: formatosArray,
+      idioma: idiomasArray,
+      fecha_estreno: this.formFechaEstreno(),
+      en_preventa: this.formEnPreventa(),
+      precio_preventa: this.formEnPreventa() ? Number(this.formPrecioPreventa()) : null,
+      activa: true
+    };
+
+    if (this.formPeliculaId()) {
+      payload.id = this.formPeliculaId()!;
+    }
+
+    const exito = await this.adminService.guardarPelicula(payload);
+    if (exito) {
+      this.feedbackExito.set(this.formPeliculaId() ? 'Película actualizada con éxito.' : 'Nueva película creada con éxito.');
+      this.modalPeliculaAbierto.set(false);
+    } else {
+      this.feedbackError.set(this.adminService.error() || 'Error al guardar la película.');
+    }
+  }
+
+  async togglePelicula(p: PeliculaAdmin): Promise<void> {
+    const nuevo = !p.activa;
+    await this.adminService.toggleActivaPelicula(p.id, nuevo);
+    this.feedbackExito.set(`Película "${p.titulo}" ahora está ${nuevo ? 'ACTIVA' : 'INACTIVA'}.`);
+  }
+
+  // ================= ACCIONES FUNCIONES =================
+  abrirModalNuevaFuncion(): void {
+    const primeraPeli = this.adminService.peliculas()[0]?.id || '';
+    const primeraSala = this.adminService.salas()[0]?.id || '';
+
+    // Fecha por defecto: hoy a las 18:00
+    const now = new Date();
+    now.setHours(18, 0, 0, 0);
+    const localIso = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+    this.formFuncionPeliculaId.set(primeraPeli);
+    this.formFuncionSalaId.set(primeraSala);
+    this.formFuncionFechaHora.set(localIso);
+    this.formFuncionFormato.set('2D');
+    this.formFuncionIdioma.set('Castellano');
+    this.formFuncionPrecio.set(5000);
+    this.modalFuncionAbierto.set(true);
+  }
+
+  async guardarFuncion(): Promise<void> {
+    if (!this.formFuncionPeliculaId() || !this.formFuncionSalaId() || !this.formFuncionFechaHora()) {
+      this.feedbackError.set('Por favor seleccioná película, sala y horario de inicio.');
+      return;
+    }
+
+    const exito = await this.adminService.crearFuncion({
+      pelicula_id: this.formFuncionPeliculaId(),
+      sala_id: this.formFuncionSalaId(),
+      fecha_hora_inicio: new Date(this.formFuncionFechaHora()).toISOString(),
+      formato: this.formFuncionFormato(),
+      idioma: this.formFuncionIdioma(),
+      precio_base: Number(this.formFuncionPrecio())
+    });
+
+    if (exito) {
+      this.feedbackExito.set('Nueva función creada exitosamente.');
+      this.modalFuncionAbierto.set(false);
+    } else {
+      this.feedbackError.set(this.adminService.error() || 'Error al crear la función.');
+    }
+  }
+
+  async eliminarFuncion(f: FuncionAdmin): Promise<void> {
+    if (!confirm(`¿Eliminar la función de "${f.pelicula_titulo}" en ${f.sala_nombre}?`)) return;
+    const ok = await this.adminService.eliminarFuncion(f.id);
+    if (ok) {
+      this.feedbackExito.set('Función eliminada correctamente.');
+    } else {
+      this.feedbackError.set('No se pudo eliminar la función. Puede tener butacas u órdenes asociadas.');
+    }
+  }
+
+  // ================= ACCIONES CANDY =================
+  abrirModalNuevoCandy(): void {
+    this.formCandyId.set(null);
+    this.formCandyNombre.set('');
+    this.formCandyDescripcion.set('');
+    this.formCandyCategoria.set('COMBOS');
+    this.formCandyPrecio.set(4500);
+    this.formCandyPuntos.set(4500);
+    this.formCandyImagenUrl.set('');
+    this.modalCandyAbierto.set(true);
+  }
+
+  abrirModalEditarCandy(c: ProductoCandyAdmin): void {
+    this.formCandyId.set(c.id);
+    this.formCandyNombre.set(c.nombre);
+    this.formCandyDescripcion.set(c.descripcion || '');
+    this.formCandyCategoria.set(c.categoria);
+    this.formCandyPrecio.set(c.precio);
+    this.formCandyPuntos.set(c.costo_puntos || c.precio);
+    this.formCandyImagenUrl.set(c.imagen_url || '');
+    this.modalCandyAbierto.set(true);
+  }
+
+  async guardarCandy(): Promise<void> {
+    if (!this.formCandyNombre().trim()) {
+      this.feedbackError.set('El nombre del producto es obligatorio.');
+      return;
+    }
+
+    const payload: any = {
+      nombre: this.formCandyNombre().trim(),
+      descripcion: this.formCandyDescripcion().trim(),
+      categoria: this.formCandyCategoria(),
+      precio: Number(this.formCandyPrecio()),
+      costo_puntos: Number(this.formCandyPuntos()),
+      imagen_url: this.formCandyImagenUrl().trim() || 'https://images.unsplash.com/photo-1572177812156-58036aae439c?w=500',
+      activo: true
+    };
+
+    if (this.formCandyId()) {
+      payload.id = this.formCandyId()!;
+    }
+
+    const ok = await this.adminService.guardarProductoCandy(payload);
+    if (ok) {
+      this.feedbackExito.set(this.formCandyId() ? 'Producto de confitería actualizado.' : 'Producto agregado al Candy Bar.');
+      this.modalCandyAbierto.set(false);
+    } else {
+      this.feedbackError.set(this.adminService.error() || 'Error guardando producto.');
+    }
+  }
+
+  async toggleCandy(c: ProductoCandyAdmin): Promise<void> {
+    const nuevo = !c.activo;
+    await this.adminService.toggleActivoCandy(c.id, nuevo);
+    this.feedbackExito.set(`Producto "${c.nombre}" ahora está ${nuevo ? 'ACTIVO' : 'PAUSADO'}.`);
+  }
+
+  // ================= ACCIONES CUPONES =================
+  abrirModalNuevoCupon(): void {
+    this.formCuponCodigo.set('');
+    this.formCuponDescuento.set(20);
+    this.modalCuponAbierto.set(true);
+  }
+
+  async guardarCupon(): Promise<void> {
+    if (!this.formCuponCodigo().trim()) {
+      this.feedbackError.set('Ingresá el código del cupón.');
+      return;
+    }
+
+    const ok = await this.adminService.crearCupon({
+      codigo: this.formCuponCodigo(),
+      porcentaje_descuento: this.formCuponDescuento(),
+      tipo: 'PORCENTAJE'
+    });
+
+    if (ok) {
+      this.feedbackExito.set(`Cupón ${this.formCuponCodigo().toUpperCase()} creado exitosamente.`);
+      this.modalCuponAbierto.set(false);
+    } else {
+      this.feedbackError.set(this.adminService.error() || 'Error creando el cupón.');
+    }
+  }
+
+  async toggleCupon(c: CuponAdmin): Promise<void> {
+    const nuevo = !c.activo;
+    await this.adminService.toggleActivoCupon(c.id, nuevo);
+    this.feedbackExito.set(`Cupón ${c.codigo} ahora está ${nuevo ? 'ACTIVO' : 'PAUSADO'}.`);
+  }
+}

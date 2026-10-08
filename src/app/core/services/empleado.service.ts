@@ -1,0 +1,246 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { SupabaseService } from './supabase';
+import { AuthService } from './auth';
+
+export interface ItemCandyValidacion {
+  nombre_item: string;
+  cantidad: number;
+  subtotal: number;
+}
+
+export interface OrdenValidacionUI {
+  id: string;
+  email_contacto: string;
+  total: number;
+  fecha_compra: string;
+  qr_code: string;
+  codigo_manual: string;
+  pelicula_titulo: string;
+  funcion_horario: string;
+  butacas_texto: string;
+  entrada_validada: boolean;
+  fecha_validacion_entrada?: string | null;
+  candy_entregado: boolean;
+  fecha_validacion_candy?: string | null;
+  items_candy: ItemCandyValidacion[];
+  esCanjeRecompensa?: boolean;
+  canjeRecompensaId?: string;
+  recompensaNombre?: string;
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class EmpleadoService {
+  private readonly supabase = inject(SupabaseService);
+  private readonly authService = inject(AuthService);
+
+  readonly ordenActual = signal<OrdenValidacionUI | null>(null);
+  readonly buscando = signal<boolean>(false);
+  readonly error = signal<string | null>(null);
+  readonly mensajeExito = signal<string | null>(null);
+
+  // RF-23: Busca una orden por QR completo o por Código Manual alfanumérico
+  async buscarOrden(termino: string): Promise<boolean> {
+    const limpio = termino.trim();
+    if (!limpio) return false;
+
+    this.buscando.set(true);
+    this.error.set(null);
+    this.mensajeExito.set(null);
+
+    try {
+      // 1. Buscar en órdenes de compra por qr_code o codigo_manual
+      const { data: ordenes, error: errOrden } = await this.supabase
+        .from('ordenes_compra')
+        .select('*')
+        .or(`qr_code.eq.${limpio},codigo_manual.ilike.${limpio}`)
+        .limit(1);
+
+      if (errOrden) throw errOrden;
+
+      if (ordenes && ordenes.length > 0) {
+        const o = ordenes[0];
+
+        // Buscar items de candy asociados a esta orden
+        const { data: itemsCandy } = await this.supabase
+          .from('items_candy')
+          .select('nombre_item, cantidad, subtotal')
+          .eq('orden_id', o.id);
+
+        const ordenUI: OrdenValidacionUI = {
+          id: o.id,
+          email_contacto: o.email_contacto || 'No especificado',
+          total: Number(o.total || 0),
+          fecha_compra: o.fecha_compra || o.created_at,
+          qr_code: o.qr_code,
+          codigo_manual: o.codigo_manual,
+          pelicula_titulo: o.pelicula_titulo || 'Entrada de Cine',
+          funcion_horario: o.funcion_horario || 'Horario de Función',
+          butacas_texto: o.butacas_texto || 'Entradas a sala',
+          entrada_validada: Boolean(o.entrada_validada),
+          fecha_validacion_entrada: o.fecha_validacion_entrada,
+          candy_entregado: Boolean(o.candy_entregado),
+          fecha_validacion_candy: o.fecha_validacion_candy,
+          items_candy: itemsCandy || []
+        };
+
+        this.ordenActual.set(ordenUI);
+        return true;
+      }
+
+      // 2. Si no es orden de compra, buscar si es un Voucher de Recompensa (CANJE-...)
+      if (limpio.toUpperCase().startsWith('CANJE-')) {
+        const tokenLimpio = limpio.toUpperCase().replace('CANJE-', '');
+        const { data: canjes, error: errCanje } = await this.supabase
+          .from('canjes_recompensa')
+          .select('*');
+
+        if (!errCanje && canjes) {
+          const encontrado = canjes.find((c: any) => 
+            c.id.substring(0, 8).toUpperCase() === tokenLimpio || 
+            c.id.toUpperCase() === tokenLimpio ||
+            limpio.toUpperCase().includes(c.id.substring(0, 8).toUpperCase())
+          );
+
+          if (encontrado) {
+            const ordenUI: OrdenValidacionUI = {
+              id: encontrado.id,
+              email_contacto: 'Beneficiario Programa Fidelización',
+              total: 0,
+              fecha_compra: encontrado.created_at,
+              qr_code: limpio,
+              codigo_manual: tokenLimpio,
+              pelicula_titulo: 'VOUCHER DE RECOMPENSA FIDELIZACIÓN',
+              funcion_horario: 'Canje de Puntos',
+              butacas_texto: 'Sin butacas (Premio)',
+              entrada_validada: true,
+              candy_entregado: false,
+              items_candy: [{
+                nombre_item: encontrado.tipo_recompensa,
+                cantidad: 1,
+                subtotal: 0
+              }],
+              esCanjeRecompensa: true,
+              canjeRecompensaId: encontrado.id,
+              recompensaNombre: encontrado.tipo_recompensa
+            };
+
+            this.ordenActual.set(ordenUI);
+            return true;
+          }
+        }
+      }
+
+      this.ordenActual.set(null);
+      this.error.set(`No se encontró ninguna compra o voucher válido con el código: "${limpio}".`);
+      return false;
+    } catch (e: any) {
+      console.error('Error buscando orden:', e);
+      this.ordenActual.set(null);
+      this.error.set('Error de red al consultar el ticket. Verificá la conexión.');
+      return false;
+    } finally {
+      this.buscando.set(false);
+    }
+  }
+
+  // RF-24: Validar ingreso a sala de forma independiente
+  async validarEntradaSala(orden: OrdenValidacionUI): Promise<boolean> {
+    if (orden.entrada_validada) {
+      this.error.set(`Esta entrada ya fue validada el ${new Date(orden.fecha_validacion_entrada!).toLocaleString()}.`);
+      return false;
+    }
+
+    try {
+      const fechaNow = new Date().toISOString();
+      const { error } = await this.supabase
+        .from('ordenes_compra')
+        .update({
+          entrada_validada: true,
+          fecha_validacion_entrada: fechaNow
+        })
+        .eq('id', orden.id);
+
+      if (error) throw error;
+
+      // Auditoría inmutable (RN-15)
+      await this.registrarAuditoria('VALIDAR_ACCESO_SALA', 'ORDEN_COMPRA', `Orden: ${orden.codigo_manual} - Película: ${orden.pelicula_titulo}`);
+
+      // Actualizar estado en la UI
+      this.ordenActual.update(actual => actual ? {
+        ...actual,
+        entrada_validada: true,
+        fecha_validacion_entrada: fechaNow
+      } : null);
+
+      this.mensajeExito.set('¡Acceso a sala confirmado exitosamente!');
+      return true;
+    } catch (e: any) {
+      console.error('Error validando entrada:', e);
+      this.error.set('No se pudo validar el acceso a sala.');
+      return false;
+    }
+  }
+
+  // RF-24: Validar entrega de confitería de forma independiente
+  async validarEntregaCandy(orden: OrdenValidacionUI): Promise<boolean> {
+    if (orden.candy_entregado) {
+      this.error.set(`Este pedido de Candy Bar ya fue entregado el ${new Date(orden.fecha_validacion_candy!).toLocaleString()}.`);
+      return false;
+    }
+
+    try {
+      const fechaNow = new Date().toISOString();
+      
+      if (!orden.esCanjeRecompensa) {
+        const { error } = await this.supabase
+          .from('ordenes_compra')
+          .update({
+            candy_entregado: true,
+            fecha_validacion_candy: fechaNow
+          })
+          .eq('id', orden.id);
+
+        if (error) throw error;
+      }
+
+      // Auditoría inmutable (RN-15)
+      await this.registrarAuditoria('VALIDAR_ENTREGA_CANDY', 'CANDY_BAR', `Orden/Voucher: ${orden.codigo_manual} - Items entregados`);
+
+      // Actualizar estado en la UI
+      this.ordenActual.update(actual => actual ? {
+        ...actual,
+        candy_entregado: true,
+        fecha_validacion_candy: fechaNow
+      } : null);
+
+      this.mensajeExito.set('¡Entrega de Candy Bar confirmada con éxito!');
+      return true;
+    } catch (e: any) {
+      console.error('Error validando candy:', e);
+      this.error.set('No se pudo registrar la entrega de confitería.');
+      return false;
+    }
+  }
+
+  limpiarSeleccion(): void {
+    this.ordenActual.set(null);
+    this.error.set(null);
+    this.mensajeExito.set(null);
+  }
+
+  private async registrarAuditoria(accion: string, entidad: string, detalle: string): Promise<void> {
+    try {
+      const u = this.authService.usuario();
+      await this.supabase.from('logs_auditoria').insert({
+        usuario_id: u?.id || null,
+        accion,
+        entidad,
+        detalle
+      });
+    } catch (err) {
+      console.warn('Error registrando log de auditoría:', err);
+    }
+  }
+}

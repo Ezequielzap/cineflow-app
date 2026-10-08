@@ -25,16 +25,18 @@
           <span class="tag-edad">{{ p.clasificacion }}</span>
         </div>
 
-        <!-- Insignia de Calificación Promedio (RF-08) -->
-        <div class="promedio-badge-header">
-          <span class="estrella-icono-destacada">★</span>
-          @if (promedioCalificacion(); as prom) {
-            <strong class="promedio-num-destacado">{{ prom }}</strong>
-            <span class="promedio-total-txt">({{ totalCalificaciones() }} {{ totalCalificaciones() === 1 ? 'opinión' : 'opiniones' }})</span>
-          } @else {
-            <span class="sin-calificaciones-txt">Sin calificaciones aún</span>
-          }
-        </div>
+        <!-- Insignia de Calificación Promedio (RF-08, oculto en preventas) -->
+        @if (!p.en_preventa) {
+          <div class="promedio-badge-header">
+            <span class="estrella-icono-destacada">★</span>
+            @if (promedioCalificacion(); as prom) {
+              <strong class="promedio-num-destacado">{{ prom }}</strong>
+              <span class="promedio-total-txt">({{ totalCalificaciones() }} {{ totalCalificaciones() === 1 ? 'opinión' : 'opiniones' }})</span>
+            } @else {
+              <span class="sin-calificaciones-txt">Sin calificaciones aún</span>
+            }
+          </div>
+        }
 
         @if (p.clasificacion !== 'ATP') {
           <p class="alerta-edad">
@@ -123,9 +125,10 @@
           }
         </div>
 
-        <!-- ================= SECCIÓN RESEÑAS Y OPINIONES ================= -->
-        <section class="resenas-seccion">
-          <div class="divisor-sutil"></div>
+        <!-- ================= SECCIÓN RESEÑAS Y OPINIONES (Excluidas en preventas) ================= -->
+        @if (!p.en_preventa) {
+          <section class="resenas-seccion">
+            <div class="divisor-sutil"></div>
 
           <div class="resenas-header-row">
             <h2 class="titulo-seccion">OPINIONES DEL PÚBLICO</h2>
@@ -284,6 +287,7 @@
           </div>
 
         </section>
+        }
 
       </main>
 

@@ -76,13 +76,30 @@ export class PeliculaDetail {
 
   readonly totalCalificaciones = computed<number>(() => this.resenas().length);
 
-  // Generador dinámico de los próximos 7 días estilo Cinemark / Hoyts
+  // Generador dinámico de los próximos 7 días estilo Cinemark / Hoyts (adaptado a preventas)
   readonly diasDisponibles = computed<DiaOpcion[]>(() => {
+    const p = this.pelicula();
     const lista: DiaOpcion[] = [];
     const diasSemanaNombres = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
     const mesesNombres = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
     
-    const base = new Date();
+    let base = new Date();
+    let esPreventaFutura = false;
+
+    // Si es preventa y tiene fecha_estreno futura, las fechas arrancan en el día del estreno
+    if (p?.en_preventa && p.fecha_estreno) {
+      const [y, m, d] = p.fecha_estreno.split('-').map(Number);
+      if (y && m && d) {
+        const fechaEstreno = new Date(y, m - 1, d);
+        const hoy = new Date();
+        hoy.setHours(0, 0, 0, 0);
+        if (fechaEstreno > hoy) {
+          base = fechaEstreno;
+          esPreventaFutura = true;
+        }
+      }
+    }
+
     for (let i = 0; i < 7; i++) {
       const d = new Date(base);
       d.setDate(base.getDate() + i);
@@ -94,9 +111,9 @@ export class PeliculaDetail {
 
       lista.push({
         fechaKey,
-        diaNombre: i === 0 ? 'HOY' : diaSemana,
+        diaNombre: i === 0 ? (esPreventaFutura ? 'ESTRENO' : 'HOY') : diaSemana,
         fechaCorta: `${diaNum}/${mesStr}`,
-        esHoy: i === 0
+        esHoy: i === 0 && !esPreventaFutura
       });
     }
     return lista;
@@ -152,6 +169,17 @@ export class PeliculaDetail {
         this.funcionService.cargarPorPelicula(id);
         await this.cargarResenas(id);
         await this.verificarPermisoResena();
+      }
+    });
+
+    // Sincroniza el día seleccionado con el primer día habilitado (ej. fecha de estreno si es preventa)
+    effect(() => {
+      const dias = this.diasDisponibles();
+      if (dias.length > 0) {
+        const actual = this.diaSeleccionado();
+        if (!actual || !dias.some(d => d.fechaKey === actual)) {
+          this.diaSeleccionado.set(dias[0].fechaKey);
+        }
       }
     });
   }

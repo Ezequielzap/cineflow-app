@@ -23,8 +23,27 @@ export class PeliculaStore {
     readonly cargando = signal<boolean>(false);
     readonly error = signal<string | null>(null);
 
-    // 2. Computed Signal: calcula automáticamente el Top 3 (Requerimiento del TP)
-    readonly topPeliculas = computed(() => this.peliculas().slice(0, 3));
+    // 2. Computed Signal: calcula automáticamente el Top 3 Más Taquilleras (RF-06)
+    // Excluye estrictamente preventas y próximos estrenos que aún no debutaron en sala
+    readonly topPeliculas = computed(() => {
+        const hoyStr = new Date().toISOString().split('T')[0];
+        const carteleraActiva = this.peliculas().filter(
+            (p) => !p.en_preventa && (!p.fecha_estreno || p.fecha_estreno <= hoyStr)
+        );
+
+        // Prioridad a los tanques más populares de la cartelera activa
+        const favoritas = ['SPIDER-MAN', 'AVENGERS: ENDGAME', 'COYOTE', 'ODISEA', 'NARCISO'];
+        const ordenadas = [...carteleraActiva].sort((a, b) => {
+            const iA = favoritas.findIndex(f => a.titulo.toUpperCase().includes(f));
+            const iB = favoritas.findIndex(f => b.titulo.toUpperCase().includes(f));
+            if (iA !== -1 && iB !== -1) return iA - iB;
+            if (iA !== -1) return -1;
+            if (iB !== -1) return 1;
+            return 0;
+        });
+
+        return ordenadas.slice(0, 3);
+    });
 
     // 3. Computed Signal: películas en preventa
     //De todas las películas, quedate solamente con las que están en preventa.

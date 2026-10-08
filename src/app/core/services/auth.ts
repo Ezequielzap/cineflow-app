@@ -32,6 +32,10 @@ export class AuthService {
   private router = inject(Router);
 
   readonly puntosFidelidad = signal<number>(0);
+  readonly rol = signal<'CLIENTE' | 'EMPLEADO' | 'ADMIN' | null>(null);
+
+  readonly esEmpleado = computed(() => this.rol() === 'EMPLEADO' || this.rol() === 'ADMIN');
+  readonly esAdmin = computed(() => this.rol() === 'ADMIN');
 
   constructor() {
     this.iniciarSesionActual();
@@ -42,36 +46,54 @@ export class AuthService {
     const { data: { session } } = await this.supabaseService.auth.getSession();
     this._usuario.set(session?.user ?? null);
     if (session?.user) {
-      this.refrescarPuntos();
+      this.refrescarPerfil();
     }
 
     // Escucha cambios en tiempo real (login, logout, token expirado)
     this.supabaseService.auth.onAuthStateChange((_event, session) => {
       this._usuario.set(session?.user ?? null);
       if (session?.user) {
-        this.refrescarPuntos();
+        this.refrescarPerfil();
       } else {
         this.puntosFidelidad.set(0);
+        this.rol.set(null);
       }
     });
   }
 
-  // Consulta el saldo actualizado de puntos de fidelización en la tabla usuarios
-  async refrescarPuntos() {
+  // Consulta el saldo actualizado de puntos y el rol en la tabla usuarios
+  async refrescarPerfil() {
     const u = this._usuario();
     if (!u) {
       this.puntosFidelidad.set(0);
+      this.rol.set(null);
       return;
     }
     const { data } = await this.supabaseService
       .from('usuarios')
-      .select('puntos_fidelidad')
+      .select('puntos_fidelidad, rol')
       .eq('id', u.id)
       .maybeSingle();
 
-    if (data && data.puntos_fidelidad !== undefined && data.puntos_fidelidad !== null) {
-      this.puntosFidelidad.set(Number(data.puntos_fidelidad));
+    if (data) {
+      if (data.puntos_fidelidad !== undefined && data.puntos_fidelidad !== null) {
+        this.puntosFidelidad.set(Number(data.puntos_fidelidad));
+      }
+      if (data.rol) {
+        this.rol.set(data.rol as 'CLIENTE' | 'EMPLEADO' | 'ADMIN');
+      }
     }
+  }
+
+  // Alias para compatibilidad con llamadas existentes
+  async refrescarPuntos() {
+    return this.refrescarPerfil();
+  }
+
+  async obtenerRol(): Promise<'CLIENTE' | 'EMPLEADO' | 'ADMIN' | null> {
+    if (this.rol()) return this.rol();
+    await this.refrescarPerfil();
+    return this.rol();
   }
   
   // Registrar un nuevo usuario con todos los atributos de dominio obligatorios
@@ -125,6 +147,10 @@ export class AuthService {
 
     if (error) {
       throw error;
+    }
+    if (data.user) {
+      this._usuario.set(data.user);
+      await this.refrescarPerfil();
     }
     sessionStorage.removeItem('cineflow_ultima_orden');
     return data;

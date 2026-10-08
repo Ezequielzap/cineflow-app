@@ -101,6 +101,31 @@
   letter-spacing: 1px;
 }
 
+.rol-staff-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn-staff-terminal {
+  display: inline-flex;
+  align-items: center;
+  background-color: #e50914;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+
+.btn-staff-terminal:hover {
+  background-color: #b80710;
+}
+
 /* Estadísticas de saldo y puntos */
 .stats-grid {
   display: flex;
@@ -1523,3 +1548,198 @@
   background-color: #27272a;
   color: #ffffff;
 }
+
+/* ================= ESPACIOS DE TRABAJO STAFF (EMPLEADO Y ADMIN) ================= */
+.staff-workspace-card {
+  background: linear-gradient(135deg, #18181b 0%, #09090b 100%);
+  border: 1px solid #27272a;
+  border-radius: 12px;
+  padding: 32px 28px;
+  margin-bottom: 36px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+.staff-card-top {
+  margin-bottom: 24px;
+}
+
+.staff-badge-tag {
+  display: inline-block;
+  background-color: rgba(229, 9, 20, 0.15);
+  color: #e50914;
+  border: 1px solid rgba(229, 9, 20, 0.4);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  margin-bottom: 12px;
+}
+
+.admin-badge-tag {
+  background-color: rgba(14, 165, 233, 0.15);
+  color: #38bdf8;
+  border-color: rgba(14, 165, 233, 0.4);
+}
+
+.staff-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0 0 10px 0;
+}
+
+.staff-desc {
+  font-size: 0.95rem;
+  color: #a1a1aa;
+  line-height: 1.5;
+  margin: 0;
+  max-width: 800px;
+}
+
+.staff-desc strong {
+  color: #ffffff;
+}
+
+.staff-action-box {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 20px 0;
+  border-top: 1px solid #27272a;
+  border-bottom: 1px solid #27272a;
+  margin-bottom: 24px;
+}
+
+.btn-workspace-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background-color: #e50914;
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  padding: 14px 28px;
+  border-radius: 8px;
+  text-decoration: none;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 14px rgba(229, 9, 20, 0.35);
+}
+
+.btn-workspace-action:hover {
+  background-color: #b80710;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(229, 9, 20, 0.5);
+}
+
+.btn-admin-action {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.35);
+}
+
+.btn-admin-action:hover {
+  background: linear-gradient(135deg, #0369a1 0%, #075985 100%);
+  box-shadow: 0 6px 20px rgba(2, 132, 199, 0.5);
+}
+
+.btn-workspace-secondary {
+  display: inline-flex;
+  align-items: center;
+  background-color: #27272a;
+  color: #f4f4f5;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 14px 22px;
+  border-radius: 8px;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+
+.btn-workspace-secondary:hover {
+  background-color: #3f3f46;
+  color: #ffffff;
+}
+
+.staff-action-hint {
+  font-size: 0.85rem;
+  color: #71717a;
+}
+
+.staff-features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.staff-feature-item {
+  background-color: #121214;
+  border: 1px solid #27272a;
+  padding: 14px 16px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.feature-k {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #71717a;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.feature-v {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #e4e4e7;
+}
+
+/* Atajos del Admin */
+.admin-workspace-card {
+  border-color: #1e293b;
+}
+
+.admin-modules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+}
+
+.admin-mod-card {
+  background-color: #121214;
+  border: 1px solid #27272a;
+  padding: 16px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.2s ease;
+}
+
+.admin-mod-card:hover {
+  border-color: #0284c7;
+}
+
+.mod-num {
+  font-size: 0.75rem;
+  font-weight: 900;
+  color: #38bdf8;
+  letter-spacing: 1px;
+}
+
+.admin-mod-card h4 {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0;
+}
+
+.admin-mod-card p {
+  font-size: 0.78rem;
+  color: #a1a1aa;
+  margin: 0;
+  line-height: 1.4;
+}

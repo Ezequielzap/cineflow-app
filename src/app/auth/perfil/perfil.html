@@ -27,29 +27,44 @@
         <div>
           <h1 class="usuario-nombre">{{ perfil()?.nombre }}</h1>
           <p class="usuario-email">{{ perfil()?.email }}</p>
-          <span class="badge-rol">{{ perfil()?.rol }}</span>
+          <div class="rol-staff-fila">
+            <span class="badge-rol">{{ perfil()?.rol }}</span>
+            @if (perfil()?.rol === 'EMPLEADO') {
+              <a routerLink="/empleado" class="btn-staff-terminal">
+                TERMINAL CONTROL QR ›
+              </a>
+            }
+            @if (perfil()?.rol === 'ADMIN') {
+              <a routerLink="/admin" class="btn-staff-terminal">
+                PANEL DE ADMINISTRACIÓN ›
+              </a>
+            }
+          </div>
         </div>
       </div>
 
-      <!-- Tarjetas de Saldo y Puntos (RN-10, RN-12) -->
-      <div class="stats-grid">
-        <div class="stat-card">
-          <span class="stat-label">Billetera Virtual (Crédito)</span>
-          <span class="stat-value valor-verde">${{ perfil()?.saldo_credito | number:'1.0-0' }}</span>
-          <span class="stat-desc">Disponible para tus próximas compras</span>
-        </div>
+      <!-- Tarjetas de Saldo y Puntos (RN-10, RN-12) - SOLO PARA CLIENTE -->
+      @if (perfil()?.rol === 'CLIENTE') {
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Billetera Virtual (Crédito)</span>
+            <span class="stat-value valor-verde">${{ perfil()?.saldo_credito | number:'1.0-0' }}</span>
+            <span class="stat-desc">Disponible para tus próximas compras</span>
+          </div>
 
-        <div class="stat-card">
-          <span class="stat-label">Puntos de Fidelización</span>
-          <span class="stat-value valor-dorado">{{ perfil()?.puntos_fidelidad | number:'1.0-0' }} pts</span>
-          <span class="stat-desc">Acumulás 1 punto por cada $1 gastado</span>
-          <a routerLink="/recompensas" class="link-canjear-puntos">Canjear Premios / Historial &rarr;</a>
+          <div class="stat-card">
+            <span class="stat-label">Puntos de Fidelización</span>
+            <span class="stat-value valor-dorado">{{ perfil()?.puntos_fidelidad | number:'1.0-0' }} pts</span>
+            <span class="stat-desc">Acumulás 1 punto por cada $1 gastado</span>
+            <a routerLink="/recompensas" class="link-canjear-puntos">Canjear Premios / Historial &rarr;</a>
+          </div>
         </div>
-      </div>
+      }
     </header>
 
-    <!-- Navegación por pestañas (Estilo Cinemark: subrayado rojo activo) -->
-    <nav class="perfil-tabs-nav" aria-label="Secciones del perfil">
+    @if (perfil()?.rol === 'CLIENTE') {
+      <!-- Navegación por pestañas (Estilo Cinemark: subrayado rojo activo) -->
+      <nav class="perfil-tabs-nav" aria-label="Secciones del perfil">
       <button 
         type="button" 
         class="tab-item" 
@@ -347,10 +362,107 @@
           </div>
         }
       </section>
+    } <!-- Fin @if (tabActivo() === 'CUPONES') -->
+  } <!-- Fin @if (perfil()?.rol === 'CLIENTE') -->
+
+    @if (perfil()?.rol === 'EMPLEADO') {
+      <!-- ================= VISTA OPERATIVA EMPLEADO ================= -->
+      <div class="staff-workspace-card">
+        <div class="staff-card-top">
+          <span class="staff-badge-tag">PUESTO OPERATIVO CINEFLOW</span>
+          <h2 class="staff-title">Terminal de Escaneo QR y Despacho Candy Bar</h2>
+          <p class="staff-desc">
+            Esta cuenta está asignada exclusivamente al personal de atención y operaciones. Desde la terminal podés realizar la validación de tickets a sala y registrar la entrega de combos de confitería.
+          </p>
+        </div>
+
+        <div class="staff-action-box">
+          <a routerLink="/empleado" class="btn-workspace-action">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <rect x="3" y="3" width="7" height="7"></rect>
+              <rect x="14" y="3" width="7" height="7"></rect>
+              <rect x="14" y="14" width="7" height="7"></rect>
+              <rect x="3" y="14" width="7" height="7"></rect>
+            </svg>
+            ABRIR TERMINAL DE CONTROL QR
+          </a>
+          <span class="staff-action-hint">Compatible con cámara de celular/webcam, lector óptico y códigos de respaldo de 6 caracteres.</span>
+        </div>
+
+        <div class="staff-features-grid">
+          <div class="staff-feature-item">
+            <span class="feature-k">Función Principal:</span>
+            <span class="feature-v">Validación de tickets de acceso a salas</span>
+          </div>
+          <div class="staff-feature-item">
+            <span class="feature-k">Confitería:</span>
+            <span class="feature-v">Entrega de Candy Bar y Vouchers de Puntos</span>
+          </div>
+          <div class="staff-feature-item">
+            <span class="feature-k">Seguridad:</span>
+            <span class="feature-v">Auditoría inmutable de todas las operaciones</span>
+          </div>
+        </div>
+      </div>
     }
 
-    <!-- ================= PESTAÑA 3: MIS DATOS ================= -->
-    @if (tabActivo() === 'DATOS') {
+    @if (perfil()?.rol === 'ADMIN') {
+      <!-- ================= VISTA EJECUTIVA ADMINISTRADOR ================= -->
+      <div class="staff-workspace-card admin-workspace-card">
+        <div class="staff-card-top">
+          <span class="staff-badge-tag admin-badge-tag">PANEL DE CONTROL GENERAL</span>
+          <h2 class="staff-title">Centro de Gestión y Administración CineFlow</h2>
+          <p class="staff-desc">
+            Esta cuenta tiene privilegios totales de administrador. Podés gestionar la cartelera completa, programar funciones y salas, fijar precios, administrar productos de confitería, emitir cupones y consultar reportes financieros.
+          </p>
+        </div>
+
+        <div class="staff-action-box">
+          <a routerLink="/admin" class="btn-workspace-action btn-admin-action">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="3" y1="9" x2="21" y2="9"></line>
+              <line x1="9" y1="21" x2="9" y2="9"></line>
+            </svg>
+            ACCEDER AL PANEL DE ADMINISTRACIÓN
+          </a>
+          <a routerLink="/empleado" class="btn-workspace-secondary">
+            Abrir Terminal de Escaneo QR ›
+          </a>
+        </div>
+
+        <div class="admin-modules-grid">
+          <div class="admin-mod-card">
+            <span class="mod-num">01</span>
+            <h4>Cartelera y Películas</h4>
+            <p>Alta, edición y baja de películas, preventas y estrenos.</p>
+          </div>
+          <div class="admin-mod-card">
+            <span class="mod-num">02</span>
+            <h4>Funciones y Salas</h4>
+            <p>Planificación de horarios, salas 1-4 y formatos 2D/3D/IMAX.</p>
+          </div>
+          <div class="admin-mod-card">
+            <span class="mod-num">03</span>
+            <h4>Candy Bar & Combos</h4>
+            <p>Control de productos, precios y costo en puntos de fidelidad.</p>
+          </div>
+          <div class="admin-mod-card">
+            <span class="mod-num">04</span>
+            <h4>Cupones y Promociones</h4>
+            <p>Emisión y gestión de descuentos porcentuales.</p>
+          </div>
+          <div class="admin-mod-card">
+            <span class="mod-num">05</span>
+            <h4>Métricas Financieras</h4>
+            <p>Facturación total, recaudación por película y auditoría.</p>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- ================= DATOS DE LA CUENTA (Común a todos los roles) ================= -->
+    @if (perfil()?.rol !== 'CLIENTE' || tabActivo() === 'DATOS') {
       <section class="seccion-datos">
         
         <!-- Alertas de estado de actualización -->

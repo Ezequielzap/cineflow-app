@@ -98,7 +98,14 @@ export class Login {
     try {
       if (this.modo() === 'login') {
         await this.authService.iniciarSesion(this.email, this.password);
-        this.router.navigate(['/']);
+        const rol = await this.authService.obtenerRol();
+        if (rol === 'EMPLEADO') {
+          this.router.navigate(['/empleado']);
+        } else if (rol === 'ADMIN') {
+          this.router.navigate(['/admin']);
+        } else {
+          this.router.navigate(['/']);
+        }
       } else {
         await this.authService.registrarse({
           email: this.email.trim(),
