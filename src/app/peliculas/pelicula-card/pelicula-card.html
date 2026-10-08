@@ -1,0 +1,38 @@
+<div class="card" (click)="verDetalle()">
+  <!-- 1. Si es del Top 3, mostramos el cartelito rojo con el nuevo @if -->
+  @if (esTop()) {
+    <div class="badge-top">TOP</div>
+  }
+
+  <!-- 2. Si está en preventa, mostramos el badge de preventa -->
+  @if (pelicula().en_preventa) {
+    <div class="badge-preventa">PREVENTA</div>
+  }
+
+  <!-- 3. Imagen del póster -->
+  <div class="poster-container">
+    <img [src]="pelicula().imagen_url" [alt]="pelicula().titulo" class="poster" />
+  </div>
+
+  <!-- 4. Datos de la película -->
+  <div class="info">
+    <h3 class="titulo">{{ pelicula().titulo }}</h3>
+    
+    <p class="meta">
+      <span>{{ pelicula().duracion_minutos }} min</span>
+      <span class="separador">•</span>
+      <span class="badge-edad">{{ pelicula().clasificacion }}</span>
+    </p>
+
+    <p class="sinopsis">{{ pelicula().sinopsis }}</p>
+
+    <!-- 5. Etiquetas de formato y géneros -->
+    <div class="tags">
+      <span class="tag-formato">{{ pelicula().formato }}</span>
+      <span class="tag-idioma">{{ pelicula().idioma }}</span>
+      @for (g of pelicula().generos; track g) {
+        <span class="tag-genero">{{ g }}</span>
+      }
+    </div>
+  </div>
+</div>

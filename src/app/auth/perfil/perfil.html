@@ -1,0 +1,698 @@
+<section class="perfil-container">
+  @if (cargando()) {
+    <div class="loading-state">
+      <div class="spinner"></div>
+      <p>Cargando información de tu cuenta...</p>
+    </div>
+  } @else {
+
+    <!-- Alertas de feedback -->
+    @if (mensajeExito()) {
+      <div class="alert-box alert-success">
+        <span>{{ mensajeExito() }}</span>
+      </div>
+    }
+    @if (mensajeError()) {
+      <div class="alert-box alert-error">
+        <span>{{ mensajeError() }}</span>
+      </div>
+    }
+
+    <!-- Cabecera del Perfil con Billetera -->
+    <header class="perfil-header">
+      <div class="usuario-info">
+        <div class="avatar-circle">
+          <span>CF</span>
+        </div>
+        <div>
+          <h1 class="usuario-nombre">{{ perfil()?.nombre }}</h1>
+          <p class="usuario-email">{{ perfil()?.email }}</p>
+          <span class="badge-rol">{{ perfil()?.rol }}</span>
+        </div>
+      </div>
+
+      <!-- Tarjetas de Saldo y Puntos (RN-10, RN-12) -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">Billetera Virtual (Crédito)</span>
+          <span class="stat-value valor-verde">${{ perfil()?.saldo_credito | number:'1.0-0' }}</span>
+          <span class="stat-desc">Disponible para tus próximas compras</span>
+        </div>
+
+        <div class="stat-card">
+          <span class="stat-label">Puntos de Fidelización</span>
+          <span class="stat-value valor-dorado">{{ perfil()?.puntos_fidelidad | number:'1.0-0' }} pts</span>
+          <span class="stat-desc">Acumulás 1 punto por cada $1 gastado</span>
+          <a routerLink="/recompensas" class="link-canjear-puntos">Canjear Premios / Historial &rarr;</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Navegación por pestañas (Estilo Cinemark: subrayado rojo activo) -->
+    <nav class="perfil-tabs-nav" aria-label="Secciones del perfil">
+      <button 
+        type="button" 
+        class="tab-item" 
+        [class.activo]="tabActivo() === 'ENTRADAS'"
+        (click)="setTab('ENTRADAS')">
+        <span>Mis Entradas</span>
+        @if (ordenes().length > 0) {
+          <span class="tab-badge">{{ ordenes().length }}</span>
+        }
+      </button>
+
+      <button 
+        type="button" 
+        class="tab-item" 
+        [class.activo]="tabActivo() === 'PELICULAS'"
+        (click)="setTab('PELICULAS')">
+        <span>Mis Películas</span>
+        @if (misPeliculas().length > 0) {
+          <span class="tab-badge">{{ misPeliculas().length }}</span>
+        }
+      </button>
+
+      <button 
+        type="button" 
+        class="tab-item" 
+        [class.activo]="tabActivo() === 'CUPONES'"
+        (click)="setTab('CUPONES')">
+        <span>Cupones</span>
+        @if (cupones().length > 0) {
+          <span class="tab-badge">{{ cupones().length }}</span>
+        }
+      </button>
+
+      <button 
+        type="button" 
+        class="tab-item" 
+        [class.activo]="tabActivo() === 'DATOS'"
+        (click)="setTab('DATOS')">
+        <span>Mis Datos</span>
+      </button>
+    </nav>
+
+    <!-- ================= PESTAÑA 1: MIS ENTRADAS ================= -->
+    @if (tabActivo() === 'ENTRADAS') {
+      <section class="seccion-entradas">
+        <div class="entradas-header">
+          <h2>Mis Entradas Compradas</h2>
+          <span class="total-compras">{{ ordenes().length }} compras registradas</span>
+        </div>
+
+        @if (ordenes().length === 0) {
+          <div class="empty-state">
+            <p>Todavía no tenés entradas compradas.</p>
+            <a routerLink="/" class="btn-ir-cartelera">Explorar Cartelera</a>
+          </div>
+        } @else {
+          <div class="entradas-grid">
+            @for (orden of ordenes(); track orden.id) {
+              <article class="ticket-card" [class.cancelada]="orden.estado === 'CANCELADA'">
+                
+                <div class="ticket-top">
+                  @if (orden.imagen_url) {
+                    <img [src]="orden.imagen_url" [alt]="orden.pelicula_titulo" class="ticket-poster" />
+                  }
+                  
+                  <div class="ticket-info-principal">
+                    <div class="ticket-titulo-row">
+                      <h3 class="ticket-pelicula">{{ orden.pelicula_titulo }}</h3>
+                      <span class="badge-estado" [class]="'estado-' + orden.estado.toLowerCase()">
+                        {{ orden.estado }}
+                      </span>
+                    </div>
+
+                    <div class="ticket-meta">
+                      <span class="ticket-chip-formato">{{ orden.funcion_horario }}</span>
+                      @if (orden.sala_nombre) {
+                        <span class="ticket-chip-sala">{{ orden.sala_nombre }}</span>
+                      }
+                    </div>
+
+                    @if (orden.fecha_hora_inicio) {
+                      <p class="ticket-horario-funcion">
+                        {{ orden.fecha_hora_inicio | date:'EEEE d/MM • HH:mm' }} hs
+                      </p>
+                    }
+
+                    @if (orden.butacas_texto) {
+                      <p class="ticket-butacas">Butacas: <strong>{{ orden.butacas_texto }}</strong></p>
+                    }
+
+                    <p class="ticket-codigo">Código: <strong>{{ orden.codigo_manual }}</strong></p>
+                  </div>
+                </div>
+
+                <div class="ticket-divisor"></div>
+
+                <div class="ticket-body">
+                  <div class="validaciones-status">
+                    <span class="status-chip" [class.validado]="orden.entrada_validada">
+                      {{ orden.entrada_validada ? 'Ingreso a Sala Validado' : 'Entrada a Sala Pendiente' }}
+                    </span>
+                    <span class="status-chip" [class.validado]="orden.candy_entregado">
+                      {{ orden.candy_entregado ? 'Candy Bar Entregado' : 'Retiro Candy Bar Pendiente' }}
+                    </span>
+                  </div>
+
+                  <div class="ticket-totales">
+                    <span>Total pagado:</span>
+                    <strong class="total-monto">${{ orden.total | number:'1.0-0' }}</strong>
+                  </div>
+                </div>
+
+                <!-- Acciones del ticket -->
+                <div class="ticket-footer">
+                  @if (orden.estado === 'PAGADA') {
+                    <button 
+                      type="button" 
+                      class="btn-ver-qr" 
+                      (click)="abrirModalQr(orden)">
+                      Ver Código QR
+                    </button>
+
+                    <button 
+                      type="button" 
+                      class="btn-descargar-ticket-pdf" 
+                      [disabled]="descargandoTicketPdfId() === orden.id"
+                      (click)="descargarTicketPdf(orden)">
+                      {{ descargandoTicketPdfId() === orden.id ? 'Descargando...' : 'Descargar PDF' }}
+                    </button>
+
+                    @if (orden.puedeCancelar) {
+                      <button 
+                        type="button" 
+                        (click)="iniciarCancelacion(orden)" 
+                        class="btn-cancelar">
+                        Cancelar Entrada
+                      </button>
+                    } @else {
+                      <span class="aviso-no-cancelable">{{ orden.motivoNoCancelable }}</span>
+                    }
+                  } @else if (orden.estado === 'CANCELADA') {
+                    <span class="aviso-cancelada">Cancelada • Saldo reintegrado a tu billetera</span>
+                  }
+                </div>
+
+              </article>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ================= PESTAÑA 2: MIS PELÍCULAS (RF-32) ================= -->
+    @if (tabActivo() === 'PELICULAS') {
+      <section class="seccion-mis-peliculas">
+        <div class="peliculas-header">
+          <div>
+            <h2>Mis Películas Vistas</h2>
+            <span class="sub-peliculas">Historial visual de las funciones a las que asististe. Podés calificarlas y dejar tu opinión.</span>
+          </div>
+          <span class="total-peliculas">{{ misPeliculas().length }} película(s)</span>
+        </div>
+
+        @if (misPeliculas().length === 0) {
+          <div class="empty-state">
+            <p>Todavía no registrás películas vistas en tu historial.</p>
+            <a routerLink="/" class="btn-ir-cartelera">Explorar Cartelera</a>
+          </div>
+        } @else {
+          <div class="galeria-peliculas-grid">
+            @for (peli of misPeliculas(); track (peli.peliculaId || peli.peliculaTitulo)) {
+              <article class="peli-galeria-card">
+                
+                <div class="peli-poster-wrapper">
+                  @if (peli.imagenUrl) {
+                    <img [src]="peli.imagenUrl" [alt]="peli.peliculaTitulo" class="peli-galeria-poster" />
+                  } @else {
+                    <div class="peli-poster-placeholder">
+                      <span>CineFlow</span>
+                    </div>
+                  }
+                  <span class="peli-entradas-badge">{{ peli.cantidadEntradas }} entrada(s)</span>
+                </div>
+
+                <div class="peli-galeria-info">
+                  <h3 class="peli-galeria-titulo">{{ peli.peliculaTitulo }}</h3>
+                  
+                  @if (peli.formatoIdioma) {
+                    <span class="peli-galeria-formato">{{ peli.formatoIdioma }}</span>
+                  }
+
+                  @if (peli.fechaUltimaFuncion) {
+                    <p class="peli-galeria-fecha">
+                      {{ peli.fechaUltimaFuncion | date:'EEEE d/MM/yyyy • HH:mm' }} hs
+                    </p>
+                  }
+
+                  <!-- Sección de Reseña y Calificación -->
+                  <div class="peli-calificacion-box">
+                    @if (peli.resena) {
+                      <div class="calificacion-activa">
+                        <div class="estrellas-display">
+                          @for (star of [1, 2, 3, 4, 5]; track star) {
+                            <span class="estrella-icono" [class.llena]="star <= peli.resena.estrellas">★</span>
+                          }
+                          <span class="puntos-nota">{{ peli.resena.estrellas }}/5</span>
+                        </div>
+                        <p class="resena-comentario-txt">"{{ peli.resena.comentario }}"</p>
+                        <div class="acciones-resena-card">
+                          <button 
+                            type="button" 
+                            class="btn-editar-resena" 
+                            (click)="abrirModalCalificar(peli)">
+                            Editar Opinión
+                          </button>
+                        </div>
+                      </div>
+                    } @else {
+                      <div class="sin-calificar-box">
+                        <span class="sin-calificar-label">Aún no dejaste tu opinión</span>
+                        <button 
+                          type="button" 
+                          class="btn-calificar-peli" 
+                          (click)="abrirModalCalificar(peli)">
+                          ★ Calificar Película
+                        </button>
+                      </div>
+                    }
+                  </div>
+
+                </div>
+
+              </article>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ================= PESTAÑA 2: CUPONES ================= -->
+    @if (tabActivo() === 'CUPONES') {
+      <section class="seccion-cupones">
+        <div class="cupones-header">
+          <h2>Cupones de Descuento</h2>
+          <span class="sub-cupones">Aplicables ingresando el código al momento de pagar</span>
+        </div>
+
+        @if (cupones().length === 0) {
+          <div class="empty-state">
+            <p>No tenés cupones de descuento activos en este momento.</p>
+          </div>
+        } @else {
+          <div class="cupones-grid">
+            @for (c of cupones(); track c.id) {
+              <article class="cupon-card" [class.bloqueado]="!cuponDisponible(c)">
+                <div class="cupon-tag">
+                  <span class="pct-descuento">{{ c.porcentaje_descuento }}% OFF</span>
+                  @if (c.tipo === 'PRIMERA_COMPRA') {
+                    <span class="tipo-badge">Bienvenida</span>
+                  } @else if (c.tipo === 'MAYOR_50') {
+                    <span class="tipo-badge">Senior +50</span>
+                  } @else {
+                    <span class="tipo-badge">Promoción</span>
+                  }
+                </div>
+
+                <div class="cupon-cuerpo">
+                  <div class="codigo-row">
+                    <strong class="codigo-txt">{{ c.codigo }}</strong>
+                    <button 
+                      type="button" 
+                      class="btn-copiar-cupon" 
+                      [disabled]="!cuponDisponible(c)"
+                      (click)="copiarCodigoCupon(c.codigo)">
+                      {{ cuponCopiado() === c.codigo ? '✓ Copiado' : 'Copiar' }}
+                    </button>
+                  </div>
+
+                  <p class="cupon-condicion">
+                    @if (c.tipo === 'PRIMERA_COMPRA') {
+                      {{ cuponDisponible(c) 
+                        ? 'Válido para tu primera compra en CineFlow.' 
+                        : 'Ya no disponible (ya utilizaste tu beneficio de primera compra).' }}
+                    } @else if (c.tipo === 'MAYOR_50') {
+                      {{ cuponDisponible(c) 
+                        ? 'Exclusivo para personas de 50 años o más.' 
+                        : 'Exclusivo para personas de 50 años o más.' }}
+                    } @else {
+                      Válido en cualquier compra sobre el total.
+                    }
+                  </p>
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ================= PESTAÑA 3: MIS DATOS ================= -->
+    @if (tabActivo() === 'DATOS') {
+      <section class="seccion-datos">
+        
+        <!-- Alertas de estado de actualización -->
+        @if (mensajeDatosExito()) {
+          <div class="alert-box alert-success">
+            <span>{{ mensajeDatosExito() }}</span>
+          </div>
+        }
+        @if (mensajeDatosError()) {
+          <div class="alert-box alert-error">
+            <span>{{ mensajeDatosError() }}</span>
+          </div>
+        }
+
+        <div class="datos-form-card">
+          <div class="datos-card-header">
+            <div>
+              <h2 class="datos-card-titulo">Datos de tu Cuenta</h2>
+              <p class="datos-card-sub">Consultá y actualizá tu información personal registrada en CineFlow.</p>
+            </div>
+          </div>
+
+          <form (ngSubmit)="guardarDatosPersonales()" class="form-datos">
+            <div class="form-grid">
+              
+              <!-- Nombre -->
+              <div class="form-group">
+                <label for="input-nombre" class="form-label">Nombre <span class="campo-obligatorio">*</span></label>
+                <input 
+                  id="input-nombre"
+                  type="text" 
+                  class="form-control" 
+                  [ngModel]="editNombre()" 
+                  (ngModelChange)="editNombre.set($event)"
+                  name="editNombre" 
+                  placeholder="Tu nombre" 
+                  required />
+              </div>
+
+              <!-- Apellido -->
+              <div class="form-group">
+                <label for="input-apellido" class="form-label">Apellido</label>
+                <input 
+                  id="input-apellido"
+                  type="text" 
+                  class="form-control" 
+                  [ngModel]="editApellido()" 
+                  (ngModelChange)="editApellido.set($event)"
+                  name="editApellido" 
+                  placeholder="Tu apellido" />
+              </div>
+
+              <!-- Email (Solo lectura) -->
+              <div class="form-group">
+                <label for="input-email" class="form-label">Correo Electrónico</label>
+                <input 
+                  id="input-email"
+                  type="email" 
+                  class="form-control form-control-disabled" 
+                  [value]="perfil()?.email || ''" 
+                  disabled 
+                  readonly />
+                <span class="form-ayuda">Identificador de cuenta de acceso</span>
+              </div>
+
+              <!-- Rol (Solo lectura) -->
+              <div class="form-group">
+                <label class="form-label">Rol en el Sistema</label>
+                <div class="rol-display">
+                  <span class="badge-rol-datos">{{ perfil()?.rol }}</span>
+                </div>
+              </div>
+
+              <!-- Fecha de Nacimiento -->
+              <div class="form-group">
+                <label for="input-fecha" class="form-label">Fecha de Nacimiento</label>
+                <input 
+                  id="input-fecha"
+                  type="date" 
+                  class="form-control" 
+                  [ngModel]="editFechaNacimiento()" 
+                  (ngModelChange)="editFechaNacimiento.set($event)"
+                  name="editFechaNacimiento" />
+                <span class="form-ayuda">Utilizada para aplicar el cupón Senior (+50 años)</span>
+              </div>
+
+              <!-- Tipo de Sangre -->
+              <div class="form-group">
+                <label for="input-sangre" class="form-label">Tipo de Sangre</label>
+                <select 
+                  id="input-sangre"
+                  class="form-control form-select" 
+                  [ngModel]="editTipoSangre()" 
+                  (ngModelChange)="editTipoSangre.set($event)"
+                  name="editTipoSangre">
+                  <option value="">Seleccionar tipo...</option>
+                  <option value="A+">A+</option>
+                  <option value="A-">A-</option>
+                  <option value="B+">B+</option>
+                  <option value="B-">B-</option>
+                  <option value="AB+">AB+</option>
+                  <option value="AB-">AB-</option>
+                  <option value="O+">O+</option>
+                  <option value="O-">O-</option>
+                </select>
+              </div>
+
+              <!-- Color de Ojos -->
+              <div class="form-group">
+                <label for="input-ojos" class="form-label">Color de Ojos</label>
+                <input 
+                  id="input-ojos"
+                  type="text" 
+                  class="form-control" 
+                  [ngModel]="editColorOjos()" 
+                  (ngModelChange)="editColorOjos.set($event)"
+                  name="editColorOjos" 
+                  placeholder="Ej: Marrón, Verde, Celeste..." />
+              </div>
+
+              <!-- Días de Vacaciones -->
+              <div class="form-group">
+                <label for="input-vacaciones" class="form-label">Días de Vacaciones</label>
+                <input 
+                  id="input-vacaciones"
+                  type="number" 
+                  min="0"
+                  max="365"
+                  class="form-control" 
+                  [ngModel]="editDiasVacaciones()" 
+                  (ngModelChange)="editDiasVacaciones.set($event)"
+                  name="editDiasVacaciones" />
+              </div>
+
+            </div>
+
+            <div class="form-footer">
+              <button 
+                type="submit" 
+                class="btn-guardar-datos" 
+                [disabled]="guardandoDatos() || !editNombre().trim()">
+                @if (guardandoDatos()) {
+                  <span class="spinner-sm"></span>
+                  <span>Guardando cambios...</span>
+                } @else {
+                  <span>Guardar Cambios</span>
+                }
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    }
+
+  }
+
+  <!-- ================= MODAL VISUALIZADOR DE QR ================= -->
+  @if (modalQrAbierto(); as o) {
+    <div class="modal-backdrop" (click)="cerrarModalQr()">
+      <div class="modal-dialog modal-qr" (click)="$event.stopPropagation()">
+        
+        <button type="button" class="btn-cerrar-modal" (click)="cerrarModalQr()">✕</button>
+
+        <div class="qr-header">
+          <span class="qr-sub">{{ ordenSeleccionadaQr()?.sala_nombre }} • {{ ordenSeleccionadaQr()?.funcion_horario }}</span>
+          <h2 class="qr-titulo">{{ ordenSeleccionadaQr()?.pelicula_titulo }}</h2>
+          @if (ordenSeleccionadaQr()?.fecha_hora_inicio) {
+            <p class="qr-fecha">{{ ordenSeleccionadaQr()?.fecha_hora_inicio | date:'EEEE d/MM • HH:mm' }} hs</p>
+          }
+          <p class="qr-butacas">Butacas: <strong>{{ ordenSeleccionadaQr()?.butacas_texto }}</strong></p>
+        </div>
+
+        <div class="qr-imagen-wrapper">
+          @if (qrDataUrl()) {
+            <img [src]="qrDataUrl()" alt="Código QR Entrada" class="qr-imagen" />
+          }
+        </div>
+
+        <div class="qr-manual-box">
+          <span class="qr-manual-label">CÓDIGO DE RESPALDO MANUAL</span>
+          <div class="qr-manual-row">
+            <span class="qr-manual-codigo">{{ ordenSeleccionadaQr()?.codigo_manual }}</span>
+            <button type="button" class="btn-copiar-qr" (click)="copiarCodigoManual(ordenSeleccionadaQr()!.codigo_manual)">
+              {{ codigoCopiado() ? '¡Copiado!' : 'Copiar' }}
+            </button>
+          </div>
+        </div>
+
+        <p class="qr-instruccion">
+          Presentá este código QR en la entrada a la sala o en el sector de Candy Bar para retirar tu pedido.
+        </p>
+
+        <div class="qr-modal-acciones">
+          <button 
+            type="button" 
+            class="btn-modal-descargar-pdf" 
+            [disabled]="descargandoTicketPdfId() === ordenSeleccionadaQr()?.id"
+            (click)="descargarTicketPdf(ordenSeleccionadaQr()!)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>{{ descargandoTicketPdfId() === ordenSeleccionadaQr()?.id ? 'Generando PDF...' : 'Descargar Comprobante PDF' }}</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  }
+
+  <!-- ================= MODAL DE CONFIRMACIÓN DE CANCELACIÓN ================= -->
+  @if (modalCancelarAbierto()) {
+    <div class="modal-backdrop" (click)="cerrarModalCancelar()">
+      <div class="modal-dialog modal-cancelar" (click)="$event.stopPropagation()">
+        
+        <h2 class="modal-cancelar-titulo">¿Confirmar Cancelación?</h2>
+        
+        <p class="modal-cancelar-texto">
+          Estás por cancelar tus entradas para <strong>{{ ordenACancelar()?.pelicula_titulo }}</strong>.
+        </p>
+
+        <div class="reintegro-destacado">
+          <span class="reintegro-label">TOTAL A REINTEGRAR</span>
+          <span class="reintegro-valor">${{ ordenACancelar()?.total | number:'1.0-0' }}</span>
+          <span class="reintegro-info">
+            El 100% del dinero se acreditará de inmediato en tu Billetera Virtual (Crédito) para compras futuras.
+          </span>
+        </div>
+
+        <div class="modal-cancelar-detalles">
+          <p>Butacas a liberar: <strong>{{ ordenACancelar()?.butacas_texto }}</strong></p>
+          <p>Tus asientos quedarán inmediatamente disponibles para otros espectadores.</p>
+        </div>
+
+        <div class="modal-cancelar-acciones">
+          <button 
+            type="button" 
+            class="btn-modal-cancelar-confirmar" 
+            [disabled]="procesandoCancelacion()"
+            (click)="confirmarCancelacion()">
+            {{ procesandoCancelacion() ? 'Procesando reintegro...' : 'Sí, Cancelar Entrada' }}
+          </button>
+          <button 
+            type="button" 
+            class="btn-modal-cancelar-volver" 
+            [disabled]="procesandoCancelacion()"
+            (click)="cerrarModalCancelar()">
+            Volver
+          </button>
+        </div>
+
+      </div>
+    </div>
+  }
+
+  <!-- ================= MODAL DE CALIFICACIÓN DE PELÍCULA (RF-32) ================= -->
+  @if (modalCalificarAbierto()) {
+    <div class="modal-backdrop" (click)="cerrarModalCalificar()">
+      <div class="modal-dialog modal-calificar" (click)="$event.stopPropagation()">
+        
+        <button type="button" class="btn-cerrar-modal" (click)="cerrarModalCalificar()">✕</button>
+
+        <div class="calificar-header">
+          <span class="calificar-sub">Tu Opinión</span>
+          <h2 class="calificar-titulo">{{ peliculaACalificar()?.peliculaTitulo }}</h2>
+        </div>
+
+        @if (mensajeResenaExito()) {
+          <div class="alert-box alert-success">
+            <span>{{ mensajeResenaExito() }}</span>
+          </div>
+        }
+        @if (mensajeResenaError()) {
+          <div class="alert-box alert-error">
+            <span>{{ mensajeResenaError() }}</span>
+          </div>
+        }
+
+        <div class="calificar-cuerpo">
+          <!-- Selector interactivo de estrellas -->
+          <div class="estrellas-selector-box">
+            <span class="estrellas-label">¿Qué te pareció la película?</span>
+            <div class="estrellas-picker" (mouseleave)="setHover(0)">
+              @for (n of [1, 2, 3, 4, 5]; track n) {
+                <button 
+                  type="button" 
+                  class="star-btn"
+                  [class.activa]="(estrellasHover() || estrellasSeleccionadas()) >= n"
+                  (mouseenter)="setHover(n)"
+                  (click)="setEstrellas(n)">
+                  ★
+                </button>
+              }
+            </div>
+            <span class="estrellas-rating-num">{{ estrellasHover() || estrellasSeleccionadas() }} de 5 estrellas</span>
+          </div>
+
+          <!-- Comentario -->
+          <div class="comentario-field">
+            <label for="textarea-resena" class="comentario-label">Tu reseña o comentario:</label>
+            <textarea 
+              id="textarea-resena"
+              rows="4" 
+              class="comentario-textarea"
+              placeholder="Contanos qué te pareció la historia, actuaciones, efectos visuales..."
+              [ngModel]="comentarioResena()"
+              (ngModelChange)="comentarioResena.set($event)"></textarea>
+          </div>
+
+          <!-- Acciones del modal -->
+          <div class="calificar-acciones">
+            <button 
+              type="button" 
+              class="btn-guardar-resena" 
+              [disabled]="guardandoResena() || !comentarioResena().trim()"
+              (click)="guardarCalificacion()">
+              {{ guardandoResena() ? 'Guardando...' : (peliculaACalificar()?.resena ? 'Actualizar Opinión' : 'Publicar Opinión') }}
+            </button>
+            
+            @if (peliculaACalificar()?.resena) {
+              <button 
+                type="button" 
+                class="btn-eliminar-resena" 
+                [disabled]="guardandoResena()"
+                (click)="eliminarCalificacion(peliculaACalificar()!); cerrarModalCalificar()">
+                Eliminar Opinión
+              </button>
+            }
+
+            <button 
+              type="button" 
+              class="btn-cancelar-resena" 
+              [disabled]="guardandoResena()"
+              (click)="cerrarModalCalificar()">
+              Volver
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  }
+
+</section>

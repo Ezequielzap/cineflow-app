@@ -1,0 +1,136 @@
+<div class="candy-contenedor">
+
+  <!-- CABECERA -->
+  <header class="candy-header">
+    <button type="button" class="btn-volver" (click)="volverAtras()">
+      ‹ {{ funcion() ? 'VOLVER A SELECCIÓN DE BUTACAS' : 'VOLVER A LA CARTELERA' }}
+    </button>
+
+    @if (pelicula(); as p) {
+      <div class="resumen-top">
+        <h1 class="titulo-pagina">CANDY BAR</h1>
+        <p class="subtitulo-orden">
+          {{ p.titulo }} ({{ funcion()?.formato }}) • {{ butacas().length }} butaca(s): 
+          @for (b of butacas(); track b.codigo) {
+            <span class="chip-butaca">{{ b.codigo }}</span>
+          }
+        </p>
+      </div>
+    } @else {
+      <div class="resumen-top">
+        <h1 class="titulo-pagina">CANDY BAR</h1>
+        <p class="subtitulo-orden">
+          Retiro express en mostrador • Elegí tus combos y snacks favoritos
+        </p>
+      </div>
+    }
+  </header>
+
+  <!-- FILTROS DE CATEGORÍA -->
+  <nav class="filtros-nav">
+    <button 
+      type="button" 
+      class="tab-btn" 
+      [class.activo]="categoriaActiva() === 'TODOS'"
+      (click)="setCategoria('TODOS')">
+      Todos
+    </button>
+    <button 
+      type="button" 
+      class="tab-btn" 
+      [class.activo]="categoriaActiva() === 'COMBOS'"
+      (click)="setCategoria('COMBOS')">
+      Combos
+    </button>
+    <button 
+      type="button" 
+      class="tab-btn" 
+      [class.activo]="categoriaActiva() === 'POCHOCLOS'"
+      (click)="setCategoria('POCHOCLOS')">
+      Pochoclos
+    </button>
+    <button 
+      type="button" 
+      class="tab-btn" 
+      [class.activo]="categoriaActiva() === 'BEBIDAS'"
+      (click)="setCategoria('BEBIDAS')">
+      Bebidas
+    </button>
+  </nav>
+
+  <!-- CATÁLOGO ESTILO CINEMARK -->
+  <main class="catalogo-grid">
+    @if (candyService.cargando()) {
+      <p class="cargando-txt">Cargando productos...</p>
+    } @else {
+      @for (prod of productosFiltrados(); track prod.id) {
+        <article class="cinemark-card">
+          
+          <!-- Marco redondeado solo para la imagen -->
+          <div class="img-box">
+            <img [src]="prod.imagen_url" [alt]="prod.nombre" class="prod-img" />
+          </div>
+
+          <!-- Contenido sin cajas alrededor -->
+          <div class="card-cuerpo">
+            <h3 class="prod-titulo">{{ prod.nombre }}</h3>
+            <p class="prod-desc">{{ prod.descripcion }}</p>
+
+            <div class="card-pie">
+              <div class="precio-col">
+                <span class="precio-monto">$ {{ prod.precio }}</span>
+              </div>
+
+              <!-- BOTÓN + O STEPPER -->
+              <div class="control-accion">
+                @if (obtenerCantidad(prod.id) === 0) {
+                  <button type="button" class="btn-plus" (click)="sumar(prod.id)" title="Agregar">+</button>
+                } @else {
+                  <div class="stepper-pill">
+                    <button type="button" class="btn-step" (click)="restar(prod.id)">−</button>
+                    <span class="cant-num">{{ obtenerCantidad(prod.id) }}</span>
+                    <button type="button" class="btn-step" (click)="sumar(prod.id)">+</button>
+                  </div>
+                }
+              </div>
+            </div>
+          </div>
+
+        </article>
+      } @empty {
+        <p class="sin-productos">No hay productos disponibles en esta categoría.</p>
+      }
+    }
+  </main>
+
+  <!-- BARRA FIJA INFERIOR -->
+  <footer class="barra-compra-fija">
+    <div class="totales-resumen">
+      @if (butacas().length > 0) {
+        <div class="item-resumen">
+          <span class="lbl">Entradas ({{ butacas().length }}):</span>
+          <span class="val">$ {{ subtotalEntradas() }}</span>
+        </div>
+        <div class="linea-divisoria"></div>
+      }
+      <div class="item-resumen">
+        <span class="lbl">Candy Bar:</span>
+        <span class="val">$ {{ subtotalCandy() }}</span>
+      </div>
+      <div class="linea-divisoria"></div>
+      <div class="item-resumen total-destacado">
+        <span class="lbl-total">TOTAL:</span>
+        <span class="val-total">$ {{ totalGeneral() }}</span>
+      </div>
+    </div>
+
+    <button 
+      type="button" 
+      class="btn-continuar-pago" 
+      [disabled]="!funcion() && subtotalCandy() === 0"
+      (click)="continuarAlPago()">
+      CONTINUAR AL PAGO ›
+    </button>
+  </footer>
+
+</div>

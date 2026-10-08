@@ -1,0 +1,298 @@
+<div class="detalle-pagina">
+  
+  <a routerLink="/" class="btn-volver">‹ VOLVER A LA CARTELERA</a>
+
+  @if (pelicula(); as p) {
+    <div class="layout-cinemark">
+      
+      <!-- ================= COLUMNA IZQUIERDA ================= -->
+      <aside class="col-izquierda">
+        <h1 class="titulo-pelicula">{{ p.titulo }}</h1>
+
+        <div class="poster-wrapper">
+          <img [src]="p.imagen_url" [alt]="p.titulo" class="poster-img" />
+          @if (p.en_preventa) {
+            <span class="badge-preventa">PREVENTA</span>
+          }
+        </div>
+
+        <!-- Ficha técnica rápida -->
+        <div class="meta-tags">
+          <span class="tag-genero">{{ p.generos.join(' • ') }}</span>
+          <span class="separador">|</span>
+          <span class="tag-duracion">{{ p.duracion_minutos }} MIN</span>
+          <span class="separador">|</span>
+          <span class="tag-edad">{{ p.clasificacion }}</span>
+        </div>
+
+        <!-- Insignia de Calificación Promedio (RF-08) -->
+        <div class="promedio-badge-header">
+          <span class="estrella-icono-destacada">★</span>
+          @if (promedioCalificacion(); as prom) {
+            <strong class="promedio-num-destacado">{{ prom }}</strong>
+            <span class="promedio-total-txt">({{ totalCalificaciones() }} {{ totalCalificaciones() === 1 ? 'opinión' : 'opiniones' }})</span>
+          } @else {
+            <span class="sin-calificaciones-txt">Sin calificaciones aún</span>
+          }
+        </div>
+
+        @if (p.clasificacion !== 'ATP') {
+          <p class="alerta-edad">
+            Película {{ p.clasificacion }}. Menores deben asistir acompañados por un adulto.
+          </p>
+        }
+
+        <p class="sinopsis-texto">{{ p.sinopsis }}</p>
+      </aside>
+
+      <!-- ================= COLUMNA DERECHA ================= -->
+      <main class="col-derecha">
+        
+        <h2 class="titulo-seccion">HORARIOS</h2>
+
+        <!-- Tira de Selección de Día (Estilo Cinemark / Hoyts) -->
+        <div class="dias-scroll-container">
+          <div class="dias-tabs">
+            @for (dia of diasDisponibles(); track dia.fechaKey) {
+              <button 
+                type="button" 
+                class="tab-dia" 
+                [class.activo]="diaSeleccionado() === dia.fechaKey"
+                (click)="seleccionarDia(dia.fechaKey)">
+                <span class="tab-dia-nombre">{{ dia.diaNombre }}</span>
+                @if (!dia.esHoy) {
+                  <span class="tab-dia-fecha">{{ dia.fechaCorta }}</span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="divisor-sutil"></div>
+
+        <!-- Listado Limpio de Funciones (Sin cajas, tipografía sobria) -->
+        <div class="funciones-lista">
+          @if (cargandoFunciones()) {
+            <p class="cargando-txt">Consultando horarios disponibles...</p>
+          } @else {
+            
+            @for (grupo of gruposExperiencia(); track grupo.clave) {
+              <div class="formato-seccion">
+                
+                <div class="formato-header">
+                  <span class="formato-titulo">{{ grupo.formato }} • {{ grupo.idioma }}</span>
+                  <span class="formato-precio">${{ grupo.precioBase | number:'1.0-0' }}</span>
+                </div>
+
+                <div class="horarios-fila">
+                  @for (f of grupo.funciones; track f.id) {
+                    <button 
+                      type="button"
+                      class="btn-hora"
+                      [class.btn-hora-activa]="funcionSeleccionada()?.id === f.id"
+                      (click)="onSeleccionarFuncion(f)">
+                      {{ f.fecha_hora_inicio | date:'HH:mm' }}hs
+                    </button>
+                  }
+                </div>
+
+              </div>
+            } @empty {
+              <div class="sin-funciones-box">
+                <p class="sin-funciones">No hay funciones programadas para este día.</p>
+                <p class="sin-funciones-sub">Elegí otra fecha en el selector superior para ver horarios disponibles.</p>
+              </div>
+            }
+
+            <!-- Botón para avanzar cuando se eligió un horario -->
+            @if (funcionSeleccionada(); as sel) {
+              <div class="accion-continuar">
+                <div class="resumen-seleccion">
+                  <span class="resumen-txt">{{ sel.formato }} {{ sel.idioma }}</span>
+                  <span class="separador">•</span>
+                  <span class="resumen-txt">{{ sel.fecha_hora_inicio | date:'HH:mm' }} hs</span>
+                  <span class="separador">•</span>
+                  <span class="resumen-precio">${{ sel.precio_base | number:'1.0-0' }}</span>
+                </div>
+                <button class="btn-continuar" (click)="irASeleccionButacas()">
+                  SELECCIONAR BUTACAS
+                </button>
+              </div>
+            }
+
+          }
+        </div>
+
+        <!-- ================= SECCIÓN RESEÑAS Y OPINIONES ================= -->
+        <section class="resenas-seccion">
+          <div class="divisor-sutil"></div>
+
+          <div class="resenas-header-row">
+            <h2 class="titulo-seccion">OPINIONES DEL PÚBLICO</h2>
+            @if (promedioCalificacion(); as prom) {
+              <div class="promedio-resumen-box">
+                <span class="promedio-destacado">{{ prom }}</span>
+                <div class="promedio-estrellas-stack">
+                  <div class="estrellas-fila-dorada">
+                    ★★★★★
+                  </div>
+                  <span class="promedio-contador">{{ totalCalificaciones() }} opiniones verificadas</span>
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- ESTADO / FORMULARIO (Regla: Exclusivo para Compradores Verificados) -->
+          <div class="mi-resena-contenedor">
+            @if (!authService.usuario()) {
+              <div class="aviso-resena-box">
+                <p>Iniciá sesión con tu cuenta para calificar esta película.</p>
+                <a routerLink="/login" class="btn-login-resena">Iniciar Sesión</a>
+              </div>
+            } @else if (!esComprador()) {
+              <div class="aviso-resena-box aviso-no-comprador">
+                <span class="label-exclusivo">OPINIONES VERIFICADAS</span>
+                <p>Solo los espectadores que hayan <strong>comprado una entrada</strong> para esta película pueden calificarla.</p>
+              </div>
+            } @else {
+              <!-- COMPRADOR VERIFICADO -->
+              @if (miResena() && !editandoResena()) {
+                <!-- YA DEJÓ RESEÑA: MOSTRAR SU OPINIÓN -->
+                <div class="mi-resena-publicada-card">
+                  <div class="mi-resena-header">
+                    <div>
+                      <span class="badge-espectador">Espectador Verificado</span>
+                      <strong class="nombre-mi-resena">Tu opinión</strong>
+                    </div>
+                    <div class="mi-resena-acciones">
+                      <button type="button" class="btn-accion-resena" (click)="editandoResena.set(true)">Editar</button>
+                      <button type="button" class="btn-accion-resena btn-eliminar" (click)="eliminarMiResena()">Eliminar</button>
+                    </div>
+                  </div>
+
+                  <div class="estrellas-mostradas">
+                    @for (i of [1,2,3,4,5]; track i) {
+                      <span class="estrella-mini" [class.activa]="i <= miResena()!.estrellas">★</span>
+                    }
+                    <span class="fecha-mi-resena">{{ miResena()!.created_at | date:'d/MM/yyyy' }}</span>
+                  </div>
+
+                  <p class="comentario-mi-resena">{{ miResena()!.comentario }}</p>
+                </div>
+              } @else {
+                <!-- FORMULARIO PARA CALIFICAR O EDITAR -->
+                <form class="form-resena" (submit)="$event.preventDefault(); enviarResena()">
+                  <div class="form-resena-header">
+                    <span class="badge-espectador">Espectador Verificado</span>
+                    <h3 class="form-resena-titulo">
+                      {{ editandoResena() ? 'Editar tu opinión' : '¿Qué te pareció la película?' }}
+                    </h3>
+                  </div>
+
+                  <!-- Selector interactivo de estrellas -->
+                  <div class="selector-estrellas">
+                    <span class="selector-label">Tu puntuación:</span>
+                    <div class="estrellas-botones">
+                      @for (val of [1,2,3,4,5]; track val) {
+                        <button 
+                          type="button" 
+                          class="btn-estrella"
+                          [class.iluminada]="(estrellasHover() || estrellasSeleccionadas()) >= val"
+                          (mouseenter)="setHover(val)"
+                          (mouseleave)="setHover(0)"
+                          (click)="setCalificacion(val)"
+                          [title]="val + ' estrellas'">
+                          ★
+                        </button>
+                      }
+                    </div>
+                    <span class="estrellas-puntaje-txt">{{ estrellasSeleccionadas() }} / 5</span>
+                  </div>
+
+                  <!-- Campo de comentario -->
+                  <div class="campo-comentario-wrapper">
+                    <textarea 
+                      class="textarea-comentario"
+                      rows="3"
+                      placeholder="Escribí tu comentario sobre la trama, actuaciones, sonido o tu experiencia en la sala..."
+                      [value]="comentarioInput()"
+                      (input)="comentarioInput.set($any($event.target).value)"></textarea>
+                  </div>
+
+                  @if (mensajeResenaError()) {
+                    <p class="resena-error">{{ mensajeResenaError() }}</p>
+                  }
+                  @if (mensajeResenaExito()) {
+                    <p class="resena-exito">{{ mensajeResenaExito() }}</p>
+                  }
+
+                  <div class="form-resena-botones">
+                    <button 
+                      type="submit" 
+                      class="btn-publicar-resena"
+                      [disabled]="enviandoResena()">
+                      {{ enviandoResena() ? 'Publicando...' : (editandoResena() ? 'Guardar Cambios' : 'Publicar Opinión') }}
+                    </button>
+                    @if (editandoResena()) {
+                      <button type="button" class="btn-cancelar-edicion" (click)="editandoResena.set(false)">
+                        Cancelar
+                      </button>
+                    }
+                  </div>
+                </form>
+              }
+            }
+          </div>
+
+          <!-- LISTADO DE RESEÑAS DE LA COMUNIDAD -->
+          <div class="muro-resenas">
+            @if (cargandoResenas()) {
+              <p class="cargando-txt">Cargando opiniones...</p>
+            } @else if (resenas().length === 0) {
+              <div class="sin-resenas-box">
+                <p class="sin-resenas-txt">Todavía no hay opiniones para esta película.</p>
+                <p class="sin-resenas-sub">¡Los espectadores que compren entradas podrán calificarla acá!</p>
+              </div>
+            } @else {
+              <div class="resenas-grid">
+                @for (r of resenas(); track r.id) {
+                  <article class="resena-card">
+                    <div class="resena-card-header">
+                      <div class="resena-usuario-info">
+                        <div class="resena-avatar">
+                          {{ (r.usuario?.nombre || 'E')[0] | uppercase }}
+                        </div>
+                        <div>
+                          <strong class="resena-nombre">{{ r.usuario?.nombre || 'Espectador CineFlow' }}</strong>
+                          <span class="badge-verificado-mini">Espectador Verificado</span>
+                        </div>
+                      </div>
+                      <span class="resena-fecha">{{ r.created_at | date:'d/MM/yyyy' }}</span>
+                    </div>
+
+                    <div class="resena-estrellas-row">
+                      @for (s of [1,2,3,4,5]; track s) {
+                        <span class="estrella-mini" [class.activa]="s <= r.estrellas">★</span>
+                      }
+                    </div>
+
+                    <p class="resena-comentario-txt">{{ r.comentario }}</p>
+                  </article>
+                }
+              </div>
+            }
+          </div>
+
+        </section>
+
+      </main>
+
+    </div>
+  } @else {
+    <div class="no-encontrada">
+      <h2>Película no disponible</h2>
+      <a routerLink="/" class="btn-volver">Volver a la cartelera</a>
+    </div>
+  }
+
+</div>

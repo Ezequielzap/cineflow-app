@@ -1,0 +1,183 @@
+<div class="sala-contenedor">
+  
+  <!-- CABECERA Y DATOS DE LA FUNCIÓN -->
+  <header class="sala-header">
+    <a [routerLink]="['/pelicula', pelicula()?.id]" class="btn-volver">‹ VOLVER A LA PELÍCULA</a>
+
+    @if (pelicula(); as p) {
+      <div class="info-funcion">
+        <h1 class="pelicula-titulo">{{ p.titulo }}</h1>
+        <div class="funcion-detalles">
+          <span class="badge-sala">{{ funcion()?.sala?.nombre || 'SALA PRINCIPAL' }}</span>
+          <span class="separador">•</span>
+          <span class="detalle-tag">{{ funcion()?.formato }} {{ funcion()?.idioma }}</span>
+          <span class="separador">•</span>
+          <span class="detalle-tag">{{ funcion()?.fecha_hora_inicio | date:'EEEE d MMMM, HH:mm' }} hs</span>
+        </div>
+      </div>
+    }
+  </header>
+
+  <!-- LEYENDA DE BUTACAS -->
+  <section class="leyenda-section">
+    <div class="leyenda-item">
+      <div class="muestra-butaca disponible"></div>
+      <span>Disponible</span>
+    </div>
+    <div class="leyenda-item">
+      <div class="muestra-butaca seleccionada"></div>
+      <span>Tu Selección</span>
+    </div>
+    <div class="leyenda-item">
+      <div class="muestra-butaca ocupada"></div>
+      <span>Ocupada</span>
+    </div>
+    <div class="leyenda-item">
+      <div class="muestra-butaca accesible">A</div>
+      <span>Accesible</span>
+    </div>
+    <div class="leyenda-item">
+      <div class="muestra-butaca vip">V</div>
+      <span>VIP</span>
+    </div>
+  </section>
+
+  <!-- ÁREA DEL CINE (PANTALLA + MAPA DE ASIENTOS) -->
+  <main class="cine-area">
+    
+    <!-- PANTALLA CURVA ILUMINADA -->
+    <div class="pantalla-wrapper">
+      <div class="pantalla-arco"></div>
+      <p class="pantalla-texto">PANTALLA</p>
+    </div>
+
+    <!-- MAPA DE 20 FILAS (A a la T) -->
+    <div class="mapa-scroll">
+      <div class="mapa-sala">
+        @for (fila of filas(); track fila.letra) {
+          <div class="fila-row" [class.fila-vip]="fila.tipoFila === 'VIP'" [class.fila-accesible]="fila.tipoFila === 'ACCESIBLE'">
+            
+            <!-- Letra izquierda -->
+            <span class="letra-fila">{{ fila.letra }}</span>
+
+            <!-- Bloque Izquierdo -->
+            <div class="bloque bloque-izq">
+              @for (b of fila.bloqueIzq; track b.codigo) {
+                <button
+                  type="button"
+                  class="btn-butaca"
+                  [class.butaca-seleccionada]="estaSeleccionada(b.codigo)"
+                  [class.butaca-ocupada]="b.ocupada"
+                  [class.butaca-accesible]="b.tipo === 'ACCESIBLE'"
+                  [class.butaca-vip]="b.tipo === 'VIP'"
+                  [disabled]="b.ocupada"
+                  (click)="seleccionarButaca(b)"
+                  [title]="b.codigo + ' (' + b.tipo + ')'">
+                  @if (b.tipo === 'ACCESIBLE') { A }
+                  @else if (b.tipo === 'VIP') { V }
+                  @else { {{ b.columna }} }
+                </button>
+              }
+            </div>
+
+            <!-- Pasillo Izquierdo -->
+            <div class="pasillo"></div>
+
+            <!-- Bloque Central -->
+            <div class="bloque bloque-centro">
+              @for (b of fila.bloqueCentro; track b.codigo) {
+                <button
+                  type="button"
+                  class="btn-butaca"
+                  [class.butaca-seleccionada]="estaSeleccionada(b.codigo)"
+                  [class.butaca-ocupada]="b.ocupada"
+                  [class.butaca-accesible]="b.tipo === 'ACCESIBLE'"
+                  [class.butaca-vip]="b.tipo === 'VIP'"
+                  [disabled]="b.ocupada"
+                  (click)="seleccionarButaca(b)"
+                  [title]="b.codigo + ' (' + b.tipo + ')'">
+                  @if (b.tipo === 'ACCESIBLE') { A }
+                  @else if (b.tipo === 'VIP') { V }
+                  @else { {{ b.columna }} }
+                </button>
+              }
+            </div>
+
+            <!-- Pasillo Derecho -->
+            <div class="pasillo"></div>
+
+            <!-- Bloque Derecho -->
+            <div class="bloque bloque-der">
+              @for (b of fila.bloqueDer; track b.codigo) {
+                <button
+                  type="button"
+                  class="btn-butaca"
+                  [class.butaca-seleccionada]="estaSeleccionada(b.codigo)"
+                  [class.butaca-ocupada]="b.ocupada"
+                  [class.butaca-accesible]="b.tipo === 'ACCESIBLE'"
+                  [class.butaca-vip]="b.tipo === 'VIP'"
+                  [disabled]="b.ocupada"
+                  (click)="seleccionarButaca(b)"
+                  [title]="b.codigo + ' (' + b.tipo + ')'">
+                  @if (b.tipo === 'ACCESIBLE') { A }
+                  @else if (b.tipo === 'VIP') { V }
+                  @else { {{ b.columna }} }
+                </button>
+              }
+            </div>
+
+            <!-- Letra derecha -->
+            <span class="letra-fila">{{ fila.letra }}</span>
+
+          </div>
+        }
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ALERTAS DE REGLAS DE NEGOCIO -->
+  @if (errorHuerfano()) {
+    <div class="alerta-bloque alerta-error">
+      {{ errorHuerfano() }}
+    </div>
+  }
+
+  @if (tieneVipSeleccionada()) {
+    <div class="alerta-bloque alerta-vip-info">
+      <strong>Sector VIP:</strong> Has seleccionado butaca(s) con tarifa diferencial (+$1.500 por butaca).
+    </div>
+  }
+
+  <!-- BARRA INFERIOR FIJA CON RESUMEN DE COMPRA -->
+  <footer class="barra-compra">
+    <div class="compra-info">
+      <div class="butacas-resumen">
+        <span class="label">Butacas seleccionadas:</span>
+        @if (seleccionadas().length === 0) {
+          <span class="butacas-lista vacio">Ninguna seleccionada</span>
+        } @else {
+          <span class="butacas-lista">
+            @for (s of seleccionadas(); track s.codigo) {
+              <span class="chip-butaca">{{ s.codigo }}</span>
+            }
+          </span>
+        }
+      </div>
+
+      <div class="total-bloque">
+        <span class="total-label">Total:</span>
+        <span class="total-monto">$ {{ precioTotal() }}</span>
+      </div>
+    </div>
+
+    <button
+      type="button"
+      class="btn-continuar-candy"
+      [disabled]="seleccionadas().length === 0 || errorHuerfano() !== null"
+      (click)="continuarAlCandy()">
+      CONTINUAR AL CANDY BAR ›
+    </button>
+  </footer>
+
+</div>

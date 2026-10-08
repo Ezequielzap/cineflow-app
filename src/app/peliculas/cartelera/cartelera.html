@@ -1,0 +1,174 @@
+<section class="cartelera-container">
+  
+  <!-- Alerta toast flotante al activar recordatorio (RF-09) -->
+  @if (mensajeAlerta()) {
+    <div class="toast-alerta">
+      <span>{{ mensajeAlerta() }}</span>
+    </div>
+  }
+
+  <!-- 1. Top 3 Más Populares (Centrado en el medio) -->
+  <div class="top-seccion">
+    <h2 class="seccion-titulo">Películas Más Populares</h2>
+    <div class="top-grid-centrado">
+      @for (p of topPeliculas(); track p.id) {
+        <app-pelicula-card 
+          [pelicula]="p" 
+          [esTop]="true" 
+          (seleccionada)="onPeliculaSeleccionada($event)" />
+      }
+    </div>
+  </div>
+
+  <hr class="separador" />
+
+  <!-- 2. Barra de Búsqueda y Filtros por Género -->
+  <div class="filtros-seccion">
+    <div class="buscador-caja">
+      <input 
+        type="text" 
+        placeholder="Buscar película por título..." 
+        [value]="terminoBusqueda()"
+        (input)="onBuscar($event)"
+        class="input-busqueda" />
+    </div>
+
+    <div class="generos-chips">
+      @for (g of generosDisponibles(); track g) {
+        <button 
+          class="chip" 
+          [class.chip-activo]="generoSeleccionado() === g"
+          (click)="onSeleccionarGenero(g)">
+          {{ g }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- 3. Todas las Películas en Cartelera -->
+  <h2 class="seccion-titulo">Todas las Películas en Cartelera</h2>
+  
+  @if (cargando()) {
+    <p class="loading">Cargando cartelera desde Supabase...</p>
+  } @else {
+    <div class="peliculas-grid">
+      @for (p of peliculasFiltradas(); track p.id) {
+        <app-pelicula-card 
+          [pelicula]="p" 
+          (seleccionada)="onPeliculaSeleccionada($event)" />
+      } @empty {
+        <p class="empty">No se encontraron películas para esa búsqueda.</p>
+      }
+    </div>
+  }
+
+  <!-- 4. Películas en Preventa (RN-11) -->
+  <hr class="separador" />
+
+  <section class="preventa-seccion">
+    <div class="seccion-encabezado">
+      <h2 class="seccion-titulo">Películas en Preventa</h2>
+      <p class="seccion-subtitulo">Asegurá tu lugar antes del estreno oficial con precio promocional</p>
+    </div>
+
+    @if (peliculasPreventa().length > 0) {
+      <div class="proximos-grid">
+        @for (p of peliculasPreventa(); track p.id) {
+          <article class="proximo-card" (click)="onPeliculaSeleccionada(p)">
+            <div class="proximo-poster-box">
+              <img [src]="p.imagen_url" [alt]="p.titulo" class="proximo-poster" />
+              <span class="badge-proximo badge-preventa-activa">PREVENTA ACTIVA</span>
+            </div>
+
+            <div class="proximo-info">
+              <h3 class="proximo-titulo">{{ p.titulo }}</h3>
+              
+              <p class="proximo-meta">
+                <span>{{ p.duracion_minutos }} min</span>
+                <span class="punto-sep">•</span>
+                <span class="badge-clasif-proximo">{{ p.clasificacion }}</span>
+              </p>
+
+              <div class="proximo-tags">
+                <span class="tag-chip">{{ p.formato }}</span>
+                <span class="tag-chip">{{ p.idioma }}</span>
+                @for (g of p.generos; track g) {
+                  <span class="tag-chip tag-genero">{{ g }}</span>
+                }
+              </div>
+
+              <div class="proximo-acciones">
+                <button 
+                  type="button" 
+                  class="btn-proximo btn-comprar-preventa" 
+                  (click)="onPeliculaSeleccionada(p)">
+                  Comprar Preventa
+                </button>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    } @else {
+      <div class="seccion-vacia-caja">
+        <p class="seccion-vacia-texto">No hay películas en preventa en este momento.</p>
+      </div>
+    }
+  </section>
+
+  <!-- 5. Próximos Estrenos (RF-09) -->
+  <hr class="separador" />
+
+  <section class="proximos-seccion">
+    <div class="seccion-encabezado">
+      <h2 class="seccion-titulo">Próximos Estrenos</h2>
+      <p class="seccion-subtitulo">Títulos que llegarán muy pronto a nuestras salas. Activá tu alerta para enterarte antes</p>
+    </div>
+
+    @if (proximosEstrenos().length > 0) {
+      <div class="proximos-grid">
+        @for (p of proximosEstrenos(); track p.id) {
+          <article class="proximo-card" (click)="onPeliculaSeleccionada(p)">
+            <div class="proximo-poster-box">
+              <img [src]="p.imagen_url" [alt]="p.titulo" class="proximo-poster" />
+              <span class="badge-proximo badge-fecha-estreno">ESTRENO {{ formatearFechaEstreno(p.fecha_estreno) }}</span>
+            </div>
+
+            <div class="proximo-info">
+              <h3 class="proximo-titulo">{{ p.titulo }}</h3>
+              
+              <p class="proximo-meta">
+                <span>{{ p.duracion_minutos }} min</span>
+                <span class="punto-sep">•</span>
+                <span class="badge-clasif-proximo">{{ p.clasificacion }}</span>
+              </p>
+
+              <div class="proximo-tags">
+                <span class="tag-chip">{{ p.formato }}</span>
+                <span class="tag-chip">{{ p.idioma }}</span>
+                @for (g of p.generos; track g) {
+                  <span class="tag-chip tag-genero">{{ g }}</span>
+                }
+              </div>
+
+              <div class="proximo-acciones">
+                <button 
+                  type="button" 
+                  class="btn-proximo btn-alerta-estreno" 
+                  [class.alerta-activa]="estaSuscrito(p.id)"
+                  (click)="toggleAlerta(p, $event)">
+                  {{ estaSuscrito(p.id) ? '✓ Alerta Activada' : 'Avisarme al Estrenar' }}
+                </button>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    } @else {
+      <div class="seccion-vacia-caja">
+        <p class="seccion-vacia-texto">No hay próximos estrenos programados por el momento.</p>
+      </div>
+    }
+  </section>
+
+</section>

@@ -1,0 +1,280 @@
+<div class="recompensas-page">
+
+  <!-- CABECERA PRINCIPAL -->
+  <header class="recompensas-hero">
+    <div class="hero-contenido">
+      <span class="hero-tag">PROGRAMA DE FIDELIZACIÓN</span>
+      <h1 class="hero-titulo">CLUB CINEFLOW</h1>
+      <p class="hero-bajada">
+        Acumulá 1 punto por cada $1 en compras de entradas y Candy Bar. Canjeá tus puntos por combos, snacks y entradas gratis.
+      </p>
+    </div>
+
+    <!-- TARJETA DE BALANCE DE PUNTOS -->
+    <div class="balance-card">
+      @if (authService.estaAutenticado()) {
+        <div class="balance-info">
+          <span class="balance-lbl">TUS PUNTOS ACUMULADOS</span>
+          <div class="balance-valor-row">
+            <span class="estrella-dorada">★</span>
+            <strong class="balance-num">{{ authService.puntosFidelidad() }}</strong>
+            <span class="balance-pts-lbl">pts</span>
+          </div>
+          <p class="balance-desc">
+            Disponibles para canjear inmediatamente en sala o confitería.
+          </p>
+        </div>
+      } @else {
+        <div class="balance-info invitado">
+          <span class="balance-lbl">UNITE AL CLUB</span>
+          <h3 class="invitado-titulo">Sumá puntos en cada compra</h3>
+          <p class="invitado-desc">
+            Iniciá sesión o registrate para consultar tus puntos acumulados y canjear premios.
+          </p>
+          <a routerLink="/login" class="btn-invitado-login">Iniciar Sesión</a>
+        </div>
+      }
+    </div>
+  </header>
+
+  <!-- MENSAJES DE ESTADO -->
+  @if (mensajeExito()) {
+    <div class="alerta-banner exito">
+      <span class="alerta-icono">✓</span>
+      <span>{{ mensajeExito() }}</span>
+    </div>
+  }
+
+  @if (mensajeError()) {
+    <div class="alerta-banner error">
+      <span class="alerta-icono">✕</span>
+      <span>{{ mensajeError() }}</span>
+    </div>
+  }
+
+  <!-- TABS DE NAVEGACIÓN -->
+  <nav class="tabs-nav">
+    <button 
+      type="button" 
+      class="tab-btn" 
+      [class.activo]="tabActivo() === 'PREMIOS'"
+      (click)="setTab('PREMIOS')">
+      Catálogo de Recompensas
+    </button>
+
+    @if (authService.estaAutenticado()) {
+      <button 
+        type="button" 
+        class="tab-btn" 
+        [class.activo]="tabActivo() === 'HISTORIAL'"
+        (click)="setTab('HISTORIAL')">
+        Mis Canjes Realizados
+        @if (recompensaService.misCanjes().length > 0) {
+          <span class="contador-badge">{{ recompensaService.misCanjes().length }}</span>
+        }
+      </button>
+    }
+  </nav>
+
+  <!-- CONTENIDO TAB 1: CATÁLOGO DE RECOMPENSAS -->
+  @if (tabActivo() === 'PREMIOS') {
+    <section class="catalogo-seccion">
+      @if (recompensaService.cargando()) {
+        <div class="cargando-box">
+          <p>Cargando recompensas disponibles...</p>
+        </div>
+      } @else {
+        <div class="recompensas-grid">
+          @for (rec of recompensaService.recompensas(); track rec.id) {
+            <article class="recompensa-card">
+              
+              <!-- Imagen en caja redondeada estilo Cinemark -->
+              <div class="img-box">
+                @if (rec.imagen_url) {
+                  <img [src]="rec.imagen_url" [alt]="rec.nombre" class="rec-img" />
+                } @else {
+                  <div class="img-placeholder">
+                    <span class="estrella-placeholder">★</span>
+                  </div>
+                }
+                <div class="badge-costo">
+                  <span>{{ rec.puntos_requeridos || rec.costo_puntos }} pts</span>
+                </div>
+              </div>
+
+              <!-- Cuerpo de la tarjeta -->
+              <div class="card-cuerpo">
+                <span class="rec-categoria">{{ rec.categoria || 'CLUB CINEFLOW' }}</span>
+                <h3 class="rec-titulo">{{ rec.nombre }}</h3>
+                @if (rec.descripcion) {
+                  <p class="rec-desc">{{ rec.descripcion }}</p>
+                }
+
+                <div class="card-pie">
+                  @if (!authService.estaAutenticado()) {
+                    <a routerLink="/login" class="btn-canjear btn-link-login">
+                      Ingresar para Canjear
+                    </a>
+                  } @else if (puedeCanjear(rec)) {
+                    <button 
+                      type="button" 
+                      class="btn-canjear btn-habilitado"
+                      (click)="abrirConfirmacion(rec)">
+                      Canjear por {{ obtenerCostoPuntos(rec) }} pts
+                    </button>
+                  } @else {
+                    <button 
+                      type="button" 
+                      class="btn-canjear btn-deshabilitado"
+                      disabled>
+                      Te faltan {{ puntosFaltantes(rec) }} pts
+                    </button>
+                  }
+                </div>
+              </div>
+
+            </article>
+          } @empty {
+            <div class="sin-recompensas">
+              <p>No hay recompensas cargadas por el momento.</p>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  <!-- CONTENIDO TAB 2: HISTORIAL DE CANJES -->
+  @if (tabActivo() === 'HISTORIAL') {
+    <section class="historial-seccion">
+      @if (recompensaService.misCanjes().length === 0) {
+        <div class="sin-canjes-box">
+          <p>Aún no realizaste ningún canje de recompensas.</p>
+          <button type="button" class="btn-ir-catalogo" (click)="setTab('PREMIOS')">
+            Explorar Catálogo
+          </button>
+        </div>
+      } @else {
+        <div class="canjes-lista">
+          @for (c of recompensaService.misCanjes(); track c.id) {
+            <article class="canje-item-card">
+              <div class="canje-icono-col">
+                <span class="icono-premio">★</span>
+              </div>
+              <div class="canje-info-col">
+                <h4 class="canje-titulo">{{ c.tipo_recompensa }}</h4>
+                <p class="canje-fecha">Canjeado el {{ c.created_at | date:'d/MM/yyyy • HH:mm' }} hs</p>
+              </div>
+              <div class="canje-puntos-col">
+                <span class="puntos-gastados">−{{ c.puntos_gastados }} pts</span>
+              </div>
+              <div class="canje-accion-col">
+                <button type="button" class="btn-ver-qr" (click)="verQrHistorial(c)">
+                  Ver Voucher QR
+                </button>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  <!-- MODAL: CONFIRMACIÓN DE CANJE -->
+  @if (recompensaAConfirmar(); as r) {
+    <div class="modal-backdrop" (click)="cerrarConfirmacion()">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+        <h3 class="modal-titulo">Confirmar Canje</h3>
+        <p class="modal-bajada">
+          Estás por canjear <strong>{{ r.nombre }}</strong>.
+        </p>
+
+        <div class="resumen-canje-box">
+          <div class="fila-resumen">
+            <span>Puntos actuales:</span>
+            <strong>{{ authService.puntosFidelidad() }} pts</strong>
+          </div>
+          <div class="fila-resumen descuento">
+            <span>Puntos a descontar:</span>
+            <strong>−{{ obtenerCostoPuntos(r) }} pts</strong>
+          </div>
+          <div class="fila-resumen total">
+            <span>Nuevo saldo restante:</span>
+            <strong>{{ nuevoSaldoRestante(r) }} pts</strong>
+          </div>
+        </div>
+
+        <div class="modal-acciones">
+          <button 
+            type="button" 
+            class="btn-cancelar" 
+            [disabled]="procesandoCanje()"
+            (click)="cerrarConfirmacion()">
+            Cancelar
+          </button>
+          <button 
+            type="button" 
+            class="btn-confirmar" 
+            [disabled]="procesandoCanje()"
+            (click)="confirmarCanje()">
+            {{ procesandoCanje() ? 'Procesando...' : 'Confirmar Canje' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- MODAL: VOUCHER OBTENIDO TRAS CANJEAR -->
+  @if (voucherGenerado(); as v) {
+    <div class="modal-backdrop" (click)="cerrarModalVoucher()">
+      <div class="modal-card modal-voucher" (click)="$event.stopPropagation()">
+        <div class="voucher-cabecera">
+          <div class="check-badge">✓</div>
+          <h3 class="modal-titulo">¡Canje Realizado!</h3>
+          <p class="modal-bajada">Tu voucher está listo para retirar.</p>
+        </div>
+
+        <div class="voucher-info-bloque">
+          <h4 class="voucher-premio">{{ v.recompensa.nombre }}</h4>
+          <span class="voucher-fecha">Fecha: {{ v.fecha | date:'d/MM/yyyy • HH:mm' }} hs</span>
+        </div>
+
+        <div class="qr-box">
+          <img [src]="v.qrDataUrl" alt="Código QR de Canje" class="qr-img" />
+          <span class="codigo-token">{{ v.codigoVoucher }}</span>
+        </div>
+
+        <p class="voucher-instruccion">
+          Presentá este código QR en el mostrador del cine o Candy Bar para retirar tu beneficio.
+        </p>
+
+        <button type="button" class="btn-cerrar-voucher" (click)="cerrarModalVoucher()">
+          Aceptar y Guardar
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- MODAL: VER QR DEL HISTORIAL -->
+  @if (qrHistorialSeleccionado(); as q) {
+    <div class="modal-backdrop" (click)="cerrarModalHistorial()">
+      <div class="modal-card modal-voucher" (click)="$event.stopPropagation()">
+        <h3 class="modal-titulo">{{ q.tipo }}</h3>
+        <p class="modal-bajada">Canjeado el {{ q.fecha | date:'d/MM/yyyy • HH:mm' }} hs (−{{ q.puntos }} pts)</p>
+
+        <div class="qr-box">
+          <img [src]="q.qrDataUrl" alt="Código QR del Voucher" class="qr-img" />
+        </div>
+
+        <p class="voucher-instruccion">
+          Presentá este código QR en el mostrador para validar tu canje.
+        </p>
+
+        <button type="button" class="btn-cerrar-voucher" (click)="cerrarModalHistorial()">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  }
+
+</div>

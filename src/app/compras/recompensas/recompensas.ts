@@ -1,0 +1,154 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { DatePipe } from '@angular/common';
+import { AuthService } from '../../core/services/auth';
+import { RecompensaService } from '../../core/services/recompensa';
+import { Recompensa, CanjeRecompensa } from '../../core/models/recompensa.model';
+import QRCode from 'qrcode';
+
+@Component({
+  selector: 'app-recompensas',
+  standalone: true,
+  imports: [RouterLink, DatePipe],
+  templateUrl: './recompensas.html',
+  styleUrl: './recompensas.css'
+})
+export class Recompensas implements OnInit {
+  readonly authService = inject(AuthService);
+  readonly recompensaService = inject(RecompensaService);
+
+  readonly tabActivo = signal<'PREMIOS' | 'HISTORIAL'>('PREMIOS');
+
+  // Modal de confirmación de canje
+  readonly recompensaAConfirmar = signal<Recompensa | null>(null);
+  readonly procesandoCanje = signal<boolean>(false);
+
+  // Modal de voucher obtenido tras el canje
+  readonly voucherGenerado = signal<{
+    recompensa: Recompensa;
+    codigoVoucher: string;
+    qrDataUrl: string;
+    fecha: string;
+  } | null>(null);
+
+  // Modal para ver QR de un canje del historial
+  readonly qrHistorialSeleccionado = signal<{
+    tipo: string;
+    fecha: string;
+    puntos: number;
+    qrDataUrl: string;
+  } | null>(null);
+
+  readonly mensajeExito = signal<string | null>(null);
+  readonly mensajeError = signal<string | null>(null);
+
+  ngOnInit(): void {
+    this.recompensaService.cargarRecompensas();
+
+    const u = this.authService.usuario();
+    if (u) {
+      this.recompensaService.cargarMisCanjes(u.id);
+      this.authService.refrescarPuntos();
+    }
+  }
+
+  setTab(tab: 'PREMIOS' | 'HISTORIAL'): void {
+    this.tabActivo.set(tab);
+    this.mensajeExito.set(null);
+    this.mensajeError.set(null);
+  }
+
+  obtenerCostoPuntos(rec: Recompensa): number {
+    return rec.puntos_requeridos || rec.costo_puntos || 0;
+  }
+
+  puntosFaltantes(rec: Recompensa): number {
+    return Math.max(0, this.obtenerCostoPuntos(rec) - this.authService.puntosFidelidad());
+  }
+
+  nuevoSaldoRestante(rec: Recompensa): number {
+    return Math.max(0, this.authService.puntosFidelidad() - this.obtenerCostoPuntos(rec));
+  }
+
+  puedeCanjear(rec: Recompensa): boolean {
+    return this.authService.puntosFidelidad() >= this.obtenerCostoPuntos(rec);
+  }
+
+  abrirConfirmacion(rec: Recompensa): void {
+    this.mensajeExito.set(null);
+    this.mensajeError.set(null);
+    this.recompensaAConfirmar.set(rec);
+  }
+
+  cerrarConfirmacion(): void {
+    this.recompensaAConfirmar.set(null);
+  }
+
+  async confirmarCanje(): Promise<void> {
+    const rec = this.recompensaAConfirmar();
+    if (!rec || this.procesandoCanje()) return;
+
+    this.procesandoCanje.set(true);
+    this.mensajeError.set(null);
+
+    const resultado = await this.recompensaService.canjearRecompensa(rec);
+
+    this.procesandoCanje.set(false);
+    this.recompensaAConfirmar.set(null);
+
+    if (resultado.exito && resultado.voucher) {
+      this.mensajeExito.set(resultado.mensaje);
+      try {
+        const qrDataUrl = await QRCode.toDataURL(resultado.voucher, {
+          width: 320,
+          margin: 2,
+          color: {
+            dark: '#000000',
+            light: '#ffffff'
+          }
+        });
+
+        this.voucherGenerado.set({
+          recompensa: rec,
+          codigoVoucher: resultado.voucher,
+          qrDataUrl,
+          fecha: new Date().toISOString()
+        });
+      } catch (err) {
+        console.error('Error generando QR de voucher:', err);
+      }
+    } else {
+      this.mensajeError.set(resultado.mensaje);
+    }
+  }
+
+  cerrarModalVoucher(): void {
+    this.voucherGenerado.set(null);
+  }
+
+  async verQrHistorial(canje: CanjeRecompensa): Promise<void> {
+    const token = `CANJE-${canje.id.substring(0, 8).toUpperCase()}`;
+    try {
+      const qrDataUrl = await QRCode.toDataURL(token, {
+        width: 320,
+        margin: 2,
+        color: {
+          dark: '#000000',
+          light: '#ffffff'
+        }
+      });
+      this.qrHistorialSeleccionado.set({
+        tipo: canje.tipo_recompensa,
+        fecha: canje.created_at,
+        puntos: canje.puntos_gastados,
+        qrDataUrl
+      });
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  cerrarModalHistorial(): void {
+    this.qrHistorialSeleccionado.set(null);
+  }
+}

@@ -1,0 +1,661 @@
+/* ===================================================
+   CONFIRMACIÓN Y TICKET DIGITAL - CINEFLOW
+   Diseño exacto según imagen de referencia.
+   Plano, liso, sin cajas, con líneas punteadas y talón QR.
+   =================================================== */
+
+.confirmacion-pagina {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 6rem 1.5rem;
+  color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: #121212;
+}
+
+/* ENCABEZADO DE ÉXITO */
+.header-exito {
+  text-align: center;
+  margin-bottom: 2.5rem;
+}
+
+.check-circulo {
+  width: 48px;
+  height: 48px;
+  background-color: #198754;
+  color: #ffffff;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.8rem;
+}
+
+.titulo-exito {
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  margin: 0 0 0.4rem 0;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.subtitulo-exito {
+  color: #aaaaaa;
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+.subtitulo-exito strong {
+  color: #ffffff;
+}
+
+/* CONTENEDOR TICKET PLANO CON SEPARADOR PUNTEADO */
+.ticket-contenedor {
+  display: grid;
+  grid-template-columns: 1fr 280px;
+  gap: 2.5rem;
+  max-width: 900px;
+  margin: 2.5rem auto 0 auto;
+  background: transparent;
+}
+
+@media (max-width: 860px) {
+  .ticket-contenedor {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+  }
+}
+
+/* ================= COLUMNA IZQUIERDA ================= */
+.ticket-cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+}
+
+.pelicula-bloque {
+  display: flex;
+  gap: 1.2rem;
+  align-items: flex-start;
+}
+
+.poster-ticket {
+  width: 85px;
+  height: 125px;
+  object-fit: cover;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.pelicula-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.badge-formato {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #e50914;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.pelicula-titulo {
+  font-size: 1.6rem;
+  font-weight: 900;
+  margin: 0.1rem 0;
+  color: #ffffff;
+  text-transform: uppercase;
+  line-height: 1.15;
+}
+
+.pelicula-meta {
+  font-size: 0.8rem;
+  color: #888888;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.punto {
+  color: #444444;
+}
+
+.badge-clasificacion {
+  background-color: #1e1e1e;
+  border: 1px solid #333333;
+  color: #cccccc;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+}
+
+.alerta-menor-leyenda {
+  margin: 0.5rem 0 0 0;
+  font-size: 0.78rem;
+  color: #e57373;
+  background-color: #2b0d0d;
+  padding: 0.35rem 0.8rem;
+  border-radius: 4px;
+  width: fit-content;
+}
+
+/* LÍNEAS DIVISORIAS PUNTEADAS */
+.linea-punteada {
+  height: 1px;
+  border-top: 1px dashed #2e2e2e;
+  width: 100%;
+}
+
+/* DETALLES DE FUNCIÓN EN 2 COLUMNAS PURAS (SIN CAJAS) */
+.detalles-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+.detalle-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+
+.detalle-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.detalle-item .label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #777777;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.detalle-item .valor {
+  font-size: 0.95rem;
+  color: #ffffff;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.detalle-item .sub {
+  font-size: 0.8rem;
+  color: #777777;
+}
+
+/* BUTACAS CHIPS */
+.butacas-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.2rem;
+}
+
+.chip-butaca {
+  background-color: #121212;
+  border: 1px solid #444444;
+  color: #ffffff;
+  padding: 0.2rem 0.55rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.chip-butaca.chip-vip {
+  border-color: #555555;
+  color: #ffffff;
+}
+
+/* CANDY BAR VOUCHER */
+.candy-voucher-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.candy-voucher-bloque .label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #777777;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.candy-lista {
+  list-style: none;
+  padding: 0;
+  margin: 0.2rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.candy-lista li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.88rem;
+}
+
+.candy-prod .cant {
+  color: #ff9800;
+  font-weight: 800;
+  margin-right: 0.4rem;
+}
+
+.candy-prod .nombre {
+  color: #ffffff;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.candy-lista .precio {
+  color: #aaaaaa;
+}
+
+.candy-aviso {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #777777;
+}
+
+/* DESGLOSE FINAL DE PAGO */
+.pago-desglose {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.fila-pago {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  color: #888888;
+}
+
+.fila-pago.descuento {
+  color: #4ade80;
+  font-weight: 700;
+}
+
+.fila-pago.total {
+  margin-top: 0.4rem;
+  font-size: 0.95rem;
+  color: #ffffff;
+}
+
+.total-label {
+  font-weight: 900;
+  letter-spacing: 0.5px;
+}
+
+.total-monto {
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.fila-pago.puntos-ganados {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed #262626;
+  color: #f39c12;
+}
+
+.fila-pago.puntos-ganados .puntos-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.fila-pago.puntos-ganados .puntos-monto {
+  font-size: 1.1rem;
+  font-weight: 900;
+  color: #f39c12;
+}
+
+/* ================= COLUMNA DERECHA: TALÓN QR ================= */
+.ticket-qr-lateral {
+  border-left: 1px dashed #2e2e2e;
+  padding-left: 2.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+@media (max-width: 860px) {
+  .ticket-qr-lateral {
+    border-left: none;
+    border-top: 1px dashed #2e2e2e;
+    padding-left: 0;
+    padding-top: 2rem;
+  }
+}
+
+.qr-titulo {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #777777;
+  margin-bottom: 1.2rem;
+  text-transform: uppercase;
+}
+
+.qr-contenedor {
+  background-color: #ffffff;
+  padding: 10px;
+  border-radius: 12px;
+  margin-bottom: 1.2rem;
+  display: inline-block;
+}
+
+.qr-imagen {
+  display: block;
+  width: 170px;
+  height: 170px;
+}
+
+.qr-cargando {
+  width: 170px;
+  height: 170px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #333333;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.codigo-manual-box {
+  background-color: #181818;
+  border: 1px solid #2a2a2a;
+  border-radius: 8px;
+  padding: 0.8rem 1rem;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.label-manual {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #777777;
+  letter-spacing: 0.5px;
+}
+
+.codigo-valor {
+  font-size: 1.15rem;
+  letter-spacing: 1.5px;
+  color: #ffffff;
+  font-family: monospace;
+  font-weight: 800;
+}
+
+.btn-copiar {
+  background: none;
+  border: none;
+  color: #e50914;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.1rem;
+}
+
+.btn-copiar:hover {
+  text-decoration: underline;
+}
+
+.qr-instruccion {
+  font-size: 0.72rem;
+  color: #666666;
+  line-height: 1.4;
+  margin: 0 0 1rem 0;
+  max-width: 220px;
+}
+
+.orden-id-pie {
+  font-size: 0.65rem;
+  color: #444444;
+  font-family: monospace;
+}
+
+/* ================= ACCIONES FINALES ================= */
+.acciones-finales {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 3rem;
+  flex-wrap: wrap;
+}
+
+.btn-descargar-pdf {
+  background-color: #e50914;
+  color: #ffffff;
+  border: none;
+  padding: 0.75rem 1.6rem;
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 14px rgba(229, 9, 20, 0.35);
+}
+
+.btn-descargar-pdf:hover:not(:disabled) {
+  background-color: #b80710;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(229, 9, 20, 0.5);
+}
+
+.btn-descargar-pdf:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-secundario {
+  background-color: #1e1e1e;
+  color: #ffffff;
+  border: 1px solid #333333;
+  padding: 0.75rem 1.6rem;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: background-color 0.2s;
+}
+
+.btn-secundario:hover {
+  background-color: #2a2a2a;
+}
+
+.btn-principal {
+  background-color: #e50914;
+  color: #ffffff;
+  border: none;
+  padding: 0.75rem 1.8rem;
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: 0.9rem;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.btn-principal:hover {
+  background-color: #b80710;
+}
+
+/* ================= REGLAS DE IMPRESIÓN (1 SOLA CARILLA A4) ================= */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 8mm 10mm;
+  }
+
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .confirmacion-pagina {
+    padding: 0 !important;
+    max-width: 100% !important;
+    background-color: #ffffff !important;
+  }
+
+  .header-exito,
+  .acciones-finales {
+    display: none !important;
+  }
+
+  .ticket-contenedor {
+    display: grid !important;
+    grid-template-columns: 1fr 220px !important;
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .ticket-cuerpo {
+    padding: 0 !important;
+    gap: 0.8rem !important;
+  }
+
+  .poster-ticket {
+    width: 65px !important;
+    height: 98px !important;
+    border: 1px solid #ddd !important;
+  }
+
+  .pelicula-titulo {
+    font-size: 1.3rem !important;
+    color: #000000 !important;
+  }
+
+  .pelicula-meta {
+    font-size: 0.78rem !important;
+    color: #444444 !important;
+  }
+
+  .detalles-grid {
+    gap: 0.7rem !important;
+  }
+
+  .detalle-item strong {
+    font-size: 0.85rem !important;
+    color: #000000 !important;
+  }
+
+  .detalle-item .label {
+    font-size: 0.65rem !important;
+    color: #555555 !important;
+  }
+
+  .chip-butaca {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    border: 1px solid #888888 !important;
+    font-size: 0.75rem !important;
+    padding: 0.15rem 0.4rem !important;
+  }
+
+  .candy-voucher-bloque {
+    gap: 0.4rem !important;
+  }
+
+  .candy-lista li {
+    font-size: 0.8rem !important;
+    color: #000000 !important;
+  }
+
+  .candy-prod .nombre {
+    color: #000000 !important;
+  }
+
+  .fila-pago {
+    font-size: 0.78rem !important;
+    color: #444444 !important;
+  }
+
+  .total-monto {
+    font-size: 1.1rem !important;
+    color: #000000 !important;
+  }
+
+  .ticket-qr-lateral {
+    display: flex !important;
+    background-color: transparent !important;
+    border-left: 1px dashed #cccccc !important;
+    border-top: none !important;
+    padding: 0 0 0 1.5rem !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+  }
+
+  .qr-titulo {
+    color: #000000 !important;
+    font-size: 0.75rem !important;
+    margin-bottom: 0.8rem !important;
+  }
+
+  .qr-contenedor {
+    padding: 4px !important;
+    box-shadow: none !important;
+    border: 1px solid #ccc !important;
+    margin-bottom: 0.8rem !important;
+  }
+
+  .qr-imagen {
+    width: 140px !important;
+    height: 140px !important;
+  }
+
+  .codigo-manual-box {
+    background-color: #f0f0f0 !important;
+    border: 1px solid #999999 !important;
+    padding: 0.4rem !important;
+    margin-bottom: 0.6rem !important;
+  }
+
+  .codigo-valor {
+    color: #000000 !important;
+    font-size: 1rem !important;
+  }
+
+  .btn-copiar {
+    display: none !important;
+  }
+
+  .qr-instruccion {
+    font-size: 0.7rem !important;
+    color: #555555 !important;
+    margin-bottom: 0.4rem !important;
+  }
+
+  .orden-id-pie {
+    font-size: 0.65rem !important;
+    color: #666666 !important;
+  }
+}

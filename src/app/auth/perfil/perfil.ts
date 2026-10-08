@@ -1,0 +1,620 @@
+import { Component, inject, OnInit, signal, computed } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { AuthService } from '../../core/services/auth';
+import { SupabaseService } from '../../core/services/supabase';
+import { FormsModule } from '@angular/forms';
+import { CuponService } from '../../core/services/cupon';
+import { Cupon } from '../../core/models/cupon.model';
+import { TicketPdfService } from '../../core/services/ticket-pdf';
+import { ResenaService, Resena } from '../../core/services/resena';
+import QRCode from 'qrcode';
+
+export interface PerfilData {
+  id: string;
+  nombre: string;
+  apellido?: string;
+  email: string;
+  rol: string;
+  saldo_credito: number;
+  puntos_fidelidad: number;
+  fecha_nacimiento?: string;
+  tipo_sangre?: string;
+  color_ojos?: string;
+  dias_vacaciones?: number;
+}
+
+export interface PeliculaHistorial {
+  peliculaId?: string;
+  peliculaTitulo: string;
+  imagenUrl?: string;
+  formatoIdioma?: string;
+  fechaUltimaFuncion?: string;
+  cantidadEntradas: number;
+  resena?: Resena | null;
+}
+
+export interface OrdenUsuario {
+  id: string;
+  total: number;
+  descuento_aplicado: number;
+  credito_usado?: number;
+  estado: 'PAGADA' | 'CANCELADA';
+  qr_code: string;
+  codigo_manual: string;
+  entrada_validada: boolean;
+  candy_entregado: boolean;
+  fecha_compra: string;
+  pelicula_titulo: string;
+  funcion_horario: string;
+  butacas_texto: string;
+  imagen_url?: string;
+  fecha_hora_inicio?: string;
+  sala_nombre?: string;
+  puedeCancelar: boolean;
+  motivoNoCancelable?: string;
+}
+
+@Component({
+  selector: 'app-perfil',
+  standalone: true,
+  imports: [RouterLink, DatePipe, DecimalPipe, FormsModule],
+  templateUrl: './perfil.html',
+  styleUrl: './perfil.css'
+})
+export class Perfil implements OnInit {
+  readonly authService = inject(AuthService);
+  private readonly supabase = inject(SupabaseService);
+  private readonly cuponService = inject(CuponService);
+  readonly ticketPdfService = inject(TicketPdfService);
+  private readonly resenaService = inject(ResenaService);
+
+  // Estados con Signals
+  cargando = signal<boolean>(true);
+  perfil = signal<PerfilData | null>(null);
+  ordenes = signal<OrdenUsuario[]>([]);
+  cupones = signal<Cupon[]>([]);
+  cuponCopiado = signal<string | null>(null);
+  mensajeExito = signal<string | null>(null);
+  mensajeError = signal<string | null>(null);
+
+  // Navegación por Pestañas (estilo Cinemark)
+  tabActivo = signal<'ENTRADAS' | 'PELICULAS' | 'CUPONES' | 'DATOS'>('ENTRADAS');
+
+  // RF-32: Historial Visual Mis Películas
+  misPeliculas = signal<PeliculaHistorial[]>([]);
+  modalCalificarAbierto = signal<boolean>(false);
+  peliculaACalificar = signal<PeliculaHistorial | null>(null);
+  estrellasSeleccionadas = signal<number>(5);
+  estrellasHover = signal<number>(0);
+  comentarioResena = signal<string>('');
+  guardandoResena = signal<boolean>(false);
+  mensajeResenaExito = signal<string | null>(null);
+  mensajeResenaError = signal<string | null>(null);
+
+  // RF-21: Descarga de Ticket PDF
+  descargandoTicketPdfId = signal<string | null>(null);
+
+  // Formulario para Ver y Actualizar Datos Personales
+  editNombre = signal<string>('');
+  editApellido = signal<string>('');
+  editFechaNacimiento = signal<string>('');
+  editTipoSangre = signal<string>('');
+  editColorOjos = signal<string>('');
+  editDiasVacaciones = signal<number>(14);
+
+  guardandoDatos = signal<boolean>(false);
+  mensajeDatosExito = signal<string | null>(null);
+  mensajeDatosError = signal<string | null>(null);
+
+  // Modal QR
+  modalQrAbierto = signal<boolean>(false);
+  ordenSeleccionadaQr = signal<OrdenUsuario | null>(null);
+  qrDataUrl = signal<string>('');
+  codigoCopiado = signal<boolean>(false);
+
+  // Modal Cancelación
+  modalCancelarAbierto = signal<boolean>(false);
+  ordenACancelar = signal<OrdenUsuario | null>(null);
+  procesandoCancelacion = signal<boolean>(false);
+
+  ngOnInit(): void {
+    this.cargarDatosPerfil();
+  }
+
+  async cargarDatosPerfil() {
+    this.cargando.set(true);
+    this.mensajeError.set(null);
+
+    const user = this.authService.usuario();
+    if (!user) {
+      this.cargando.set(false);
+      return;
+    }
+
+    try {
+      // 1. Cargar datos extendidos y saldo de la tabla usuarios
+      const { data: usuarioData } = await this.supabase
+        .from('usuarios')
+        .select('*')
+        .eq('id', user.id)
+        .single();
+
+      if (usuarioData) {
+        this.perfil.set({
+          id: usuarioData.id,
+          nombre: usuarioData.nombre || user.user_metadata?.['nombre_completo'] || 'Cliente CineFlow',
+          apellido: usuarioData.apellido || '',
+          email: usuarioData.email || user.email || '',
+          rol: usuarioData.rol || 'CLIENTE',
+          saldo_credito: usuarioData.saldo_credito || 0,
+          puntos_fidelidad: usuarioData.puntos_fidelidad || 0,
+          fecha_nacimiento: usuarioData.fecha_nacimiento || null,
+          tipo_sangre: usuarioData.tipo_sangre || null,
+          color_ojos: usuarioData.color_ojos || null,
+          dias_vacaciones: usuarioData.dias_vacaciones ?? 14
+        });
+
+        // Inicializar formulario editable de datos
+        this.editNombre.set(usuarioData.nombre || user.user_metadata?.['nombre'] || '');
+        this.editApellido.set(usuarioData.apellido || user.user_metadata?.['apellido'] || '');
+        const fnRaw = usuarioData.fecha_nacimiento || user.user_metadata?.['fecha_nacimiento'] || '';
+        this.editFechaNacimiento.set(fnRaw ? String(fnRaw).split('T')[0] : '');
+        this.editTipoSangre.set(usuarioData.tipo_sangre || user.user_metadata?.['tipo_sangre'] || '');
+        this.editColorOjos.set(usuarioData.color_ojos || user.user_metadata?.['color_ojos'] || '');
+        this.editDiasVacaciones.set(usuarioData.dias_vacaciones ?? user.user_metadata?.['dias_vacaciones'] ?? 14);
+      }
+
+      // 2. Cargar historial de órdenes del usuario vinculadas con items_entrada y función
+      const { data: ordenesData } = await this.supabase
+        .from('ordenes_compra')
+        .select('*, items_entrada(id, butaca_id, precio_unitario, funciones(id, fecha_hora_inicio, formato, idioma, sala_id, salas(nombre), peliculas(id, titulo, imagen_url)), butacas(fila, columna, tipo))')
+        .eq('usuario_id', user.id)
+        .order('fecha_compra', { ascending: false });
+
+      if (ordenesData) {
+        const mapeadas: OrdenUsuario[] = ordenesData.map((o: any) => {
+          const primerItem = o.items_entrada?.[0];
+          const func = primerItem?.funciones;
+          const fechaInicio = func?.fecha_hora_inicio;
+          const salaNombre = func?.salas?.nombre || 'Sala 1';
+          const poster = func?.peliculas?.imagen_url || o.imagen_url;
+
+          const evaluacion = this.evaluarCancelacion(o, fechaInicio);
+
+          return {
+            id: o.id,
+            total: o.total,
+            descuento_aplicado: o.descuento_aplicado || 0,
+            credito_usado: o.credito_usado || 0,
+            estado: o.estado as 'PAGADA' | 'CANCELADA',
+            qr_code: o.qr_code,
+            codigo_manual: o.codigo_manual,
+            entrada_validada: o.entrada_validada,
+            candy_entregado: o.candy_entregado,
+            fecha_compra: o.fecha_compra,
+            pelicula_titulo: o.pelicula_titulo || func?.peliculas?.titulo || 'Película',
+            funcion_horario: o.funcion_horario || (func ? `${func.formato} ${func.idioma}` : ''),
+            butacas_texto: o.butacas_texto,
+            imagen_url: poster,
+            fecha_hora_inicio: fechaInicio,
+            sala_nombre: salaNombre,
+            puedeCancelar: evaluacion.puede,
+            motivoNoCancelable: evaluacion.motivo
+          };
+        });
+
+        this.ordenes.set(mapeadas);
+
+        // RF-32: Procesar galería de "Mis Películas" asistidas
+        const resenasUsuario = await this.resenaService.obtenerPorUsuario(user.id);
+        const { data: todasPeliculas } = await this.supabase.from('peliculas').select('id, titulo, imagen_url');
+
+        const peliculasMap = new Map<string, PeliculaHistorial>();
+        for (const o of ordenesData) {
+          if (o.estado !== 'PAGADA') continue;
+          const tit = (o.pelicula_titulo || '').trim();
+          if (!tit || tit.toLowerCase().includes('solo confitería') || tit.toLowerCase().includes('candy bar')) continue;
+
+          const func = o.items_entrada?.[0]?.funciones;
+          const peliDb = todasPeliculas?.find(p => p.titulo.toLowerCase() === tit.toLowerCase());
+          const peliId = func?.peliculas?.id || peliDb?.id;
+          const imgUrl = func?.peliculas?.imagen_url || peliDb?.imagen_url || o.imagen_url || 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500';
+          const fechaFunc = func?.fecha_hora_inicio || o.fecha_compra;
+          const formatoIdioma = o.funcion_horario || (func ? `${func.formato} ${func.idioma}` : '');
+          const clave = peliId || tit.toLowerCase();
+
+          if (!peliculasMap.has(clave)) {
+            const resenaExistente = peliId 
+              ? resenasUsuario.find(r => r.pelicula_id === peliId)
+              : null;
+
+            peliculasMap.set(clave, {
+              peliculaId: peliId,
+              peliculaTitulo: tit,
+              imagenUrl: imgUrl,
+              formatoIdioma: formatoIdioma,
+              fechaUltimaFuncion: fechaFunc,
+              cantidadEntradas: o.items_entrada?.length || 1,
+              resena: resenaExistente || null
+            });
+          } else {
+            const entry = peliculasMap.get(clave)!;
+            entry.cantidadEntradas += (o.items_entrada?.length || 1);
+          }
+        }
+        this.misPeliculas.set(Array.from(peliculasMap.values()));
+      }
+
+      // 3. Cargar cupones activos del sistema
+      const cuponesDb = await this.cuponService.obtenerCuponesActivos();
+      this.cupones.set(cuponesDb);
+    } catch (err: any) {
+      console.error(err);
+      this.mensajeError.set('Error al cargar la información del perfil.');
+    } finally {
+      this.cargando.set(false);
+    }
+  }
+
+  // Cálculo de edad del usuario a partir de fecha_nacimiento
+  readonly edadUsuario = computed(() => {
+    const fn = this.perfil()?.fecha_nacimiento;
+    if (!fn) return null;
+    const partes = fn.split('-');
+    if (partes.length !== 3) return null;
+    const anio = parseInt(partes[0], 10);
+    const mes = parseInt(partes[1], 10) - 1;
+    const dia = parseInt(partes[2], 10);
+    const hoy = new Date();
+    let edad = hoy.getFullYear() - anio;
+    const m = hoy.getMonth() - mes;
+    if (m < 0 || (m === 0 && hoy.getDate() < dia)) {
+      edad--;
+    }
+    return edad;
+  });
+
+  cuponDisponible(c: Cupon): boolean {
+    if (c.tipo === 'PRIMERA_COMPRA') {
+      return this.ordenes().filter(o => o.estado === 'PAGADA').length === 0;
+    }
+    if (c.tipo === 'MAYOR_50') {
+      const edad = this.edadUsuario();
+      return edad !== null && edad >= 50;
+    }
+    return true;
+  }
+
+  copiarCodigoCupon(codigo: string): void {
+    if (navigator?.clipboard) {
+      navigator.clipboard.writeText(codigo);
+    }
+    this.cuponCopiado.set(codigo);
+    setTimeout(() => {
+      this.cuponCopiado.set(null);
+    }, 2500);
+  }
+
+  setTab(tab: 'ENTRADAS' | 'PELICULAS' | 'CUPONES' | 'DATOS'): void {
+    this.tabActivo.set(tab);
+    this.mensajeDatosExito.set(null);
+    this.mensajeDatosError.set(null);
+    this.mensajeResenaExito.set(null);
+    this.mensajeResenaError.set(null);
+  }
+
+  // Actualiza los datos personales del usuario en Supabase (usuarios y auth)
+  async guardarDatosPersonales(): Promise<void> {
+    const user = this.authService.usuario();
+    if (!user || this.guardandoDatos()) return;
+
+    if (!this.editNombre().trim()) {
+      this.mensajeDatosError.set('El nombre es un campo obligatorio.');
+      return;
+    }
+
+    this.guardandoDatos.set(true);
+    this.mensajeDatosExito.set(null);
+    this.mensajeDatosError.set(null);
+
+    const nom = this.editNombre().trim();
+    const ape = this.editApellido().trim();
+    const fn = this.editFechaNacimiento() || null;
+    const ts = this.editTipoSangre() || null;
+    const co = this.editColorOjos() || null;
+    const dv = Number(this.editDiasVacaciones()) || 14;
+
+    try {
+      // 1. Actualizar en tabla publica usuarios
+      const { error: errDb } = await this.supabase
+        .from('usuarios')
+        .update({
+          nombre: nom,
+          apellido: ape,
+          fecha_nacimiento: fn,
+          tipo_sangre: ts,
+          color_ojos: co,
+          dias_vacaciones: dv
+        })
+        .eq('id', user.id);
+
+      if (errDb) {
+        throw new Error('Error en base de datos: ' + errDb.message);
+      }
+
+      // 2. Sincronizar metadata en auth de Supabase
+      await this.supabase.auth.updateUser({
+        data: {
+          nombre: nom,
+          apellido: ape,
+          nombre_completo: `${nom} ${ape}`.trim(),
+          fecha_nacimiento: fn,
+          tipo_sangre: ts,
+          color_ojos: co,
+          dias_vacaciones: dv
+        }
+      });
+
+      // 3. Actualizar estado local reactivo
+      this.perfil.update(p => p ? {
+        ...p,
+        nombre: nom,
+        apellido: ape,
+        fecha_nacimiento: fn ?? undefined,
+        tipo_sangre: ts ?? undefined,
+        color_ojos: co ?? undefined,
+        dias_vacaciones: dv
+      } : null);
+
+      this.mensajeDatosExito.set('¡Tus datos personales fueron actualizados correctamente!');
+    } catch (err: any) {
+      console.error('Error al guardar datos:', err);
+      this.mensajeDatosError.set(err?.message || 'Ocurrió un error al guardar los cambios.');
+    } finally {
+      this.guardandoDatos.set(false);
+    }
+  }
+
+  // Regla de Negocio RN-12: Cancelación permitida hasta 2 horas antes de la función
+  private evaluarCancelacion(orden: any, fechaHoraInicio?: string): { puede: boolean; motivo?: string } {
+    if (orden.estado === 'CANCELADA') {
+      return { puede: false, motivo: 'Entrada cancelada (saldo acreditado)' };
+    }
+    if (orden.entrada_validada) {
+      return { puede: false, motivo: 'Entrada ya validada en sala' };
+    }
+
+    if (fechaHoraInicio) {
+      const inicioMs = new Date(fechaHoraInicio).getTime();
+      const ahoraMs = Date.now();
+      const dosHorasMs = 2 * 60 * 60 * 1000;
+
+      if (inicioMs <= ahoraMs) {
+        return { puede: false, motivo: 'La función ya comenzó o finalizó' };
+      }
+      if (inicioMs - ahoraMs < dosHorasMs) {
+        return { puede: false, motivo: 'No cancelable (faltan menos de 2 hs para la función)' };
+      }
+    }
+
+    return { puede: true };
+  }
+
+  // Modal QR
+  async abrirModalQr(orden: OrdenUsuario): Promise<void> {
+    this.ordenSeleccionadaQr.set(orden);
+    this.codigoCopiado.set(false);
+    try {
+      const url = await QRCode.toDataURL(orden.qr_code, {
+        width: 260,
+        margin: 1,
+        color: {
+          dark: '#000000',
+          light: '#ffffff'
+        }
+      });
+      this.qrDataUrl.set(url);
+      this.modalQrAbierto.set(true);
+    } catch (err) {
+      console.error('Error generando QR:', err);
+    }
+  }
+
+  cerrarModalQr(): void {
+    this.modalQrAbierto.set(false);
+    this.ordenSeleccionadaQr.set(null);
+  }
+
+  async copiarCodigoManual(codigo: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(codigo);
+      this.codigoCopiado.set(true);
+      setTimeout(() => this.codigoCopiado.set(false), 2500);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  // Cancelación modal
+  iniciarCancelacion(orden: OrdenUsuario): void {
+    if (!orden.puedeCancelar) return;
+    this.ordenACancelar.set(orden);
+    this.modalCancelarAbierto.set(true);
+  }
+
+  cerrarModalCancelar(): void {
+    if (this.procesandoCancelacion()) return;
+    this.modalCancelarAbierto.set(false);
+    this.ordenACancelar.set(null);
+  }
+
+  // RN-12: Cancelación de entrada y acreditación de saldo virtual
+  async confirmarCancelacion(): Promise<void> {
+    const orden = this.ordenACancelar();
+    if (!orden || this.procesandoCancelacion()) return;
+
+    this.procesandoCancelacion.set(true);
+    this.mensajeExito.set(null);
+    this.mensajeError.set(null);
+
+    try {
+      // 1. Marcar la orden como CANCELADA en Supabase (libera las butacas en tiempo real)
+      const { error: errOrden } = await this.supabase
+        .from('ordenes_compra')
+        .update({ estado: 'CANCELADA' })
+        .eq('id', orden.id);
+
+      if (errOrden) throw errOrden;
+
+      // 2. Acreditar el saldo a la billetera virtual del usuario (RF-04, RN-12)
+      const nuevoSaldo = (this.perfil()?.saldo_credito || 0) + Number(orden.total);
+      const { error: errSaldo } = await this.supabase
+        .from('usuarios')
+        .update({ saldo_credito: nuevoSaldo })
+        .eq('id', this.perfil()!.id);
+
+      if (errSaldo) throw errSaldo;
+
+      this.mensajeExito.set(`Entrada para "${orden.pelicula_titulo}" cancelada con éxito. Se acreditaron $${orden.total} en tu billetera virtual.`);
+      this.modalCancelarAbierto.set(false);
+      this.ordenACancelar.set(null);
+
+      // Recargar datos actualizados
+      await this.cargarDatosPerfil();
+    } catch (err: any) {
+      console.error(err);
+      this.mensajeError.set('No se pudo procesar la cancelación. Intentalo nuevamente.');
+    } finally {
+      this.procesandoCancelacion.set(false);
+    }
+  }
+
+  // RF-21: Descarga directa de Ticket PDF oficial
+  async descargarTicketPdf(orden: OrdenUsuario): Promise<void> {
+    if (this.descargandoTicketPdfId()) return;
+    this.descargandoTicketPdfId.set(orden.id);
+
+    try {
+      await this.ticketPdfService.descargarTicketPdf({
+        codigoManual: orden.codigo_manual,
+        qrCode: orden.qr_code,
+        peliculaTitulo: orden.pelicula_titulo,
+        formatoIdioma: orden.funcion_horario || 'FUNCIÓN GENERAL',
+        salaNombre: orden.sala_nombre || 'Sala Principal',
+        fechaHoraFuncion: orden.fecha_hora_inicio,
+        butacasTexto: orden.butacas_texto,
+        totalPagado: orden.total,
+        descuento: orden.descuento_aplicado,
+        nombreTitular: this.perfil()?.nombre,
+        email: this.perfil()?.email,
+        fechaCompra: orden.fecha_compra
+      });
+    } catch (err) {
+      console.error('Error al generar PDF del ticket:', err);
+    } finally {
+      this.descargandoTicketPdfId.set(null);
+    }
+  }
+
+  // RF-32: Métodos de Gestión de Calificaciones y Reseñas en Mis Películas
+  abrirModalCalificar(peli: PeliculaHistorial): void {
+    this.peliculaACalificar.set(peli);
+    this.mensajeResenaExito.set(null);
+    this.mensajeResenaError.set(null);
+
+    if (peli.resena) {
+      this.estrellasSeleccionadas.set(peli.resena.estrellas);
+      this.comentarioResena.set(peli.resena.comentario);
+    } else {
+      this.estrellasSeleccionadas.set(5);
+      this.comentarioResena.set('');
+    }
+    this.modalCalificarAbierto.set(true);
+  }
+
+  cerrarModalCalificar(): void {
+    if (this.guardandoResena()) return;
+    this.modalCalificarAbierto.set(false);
+    this.peliculaACalificar.set(null);
+  }
+
+  setHover(n: number): void {
+    this.estrellasHover.set(n);
+  }
+
+  setEstrellas(n: number): void {
+    this.estrellasSeleccionadas.set(n);
+  }
+
+  async guardarCalificacion(): Promise<void> {
+    const user = this.authService.usuario();
+    const peli = this.peliculaACalificar();
+    if (!user || !peli) return;
+
+    if (!peli.peliculaId) {
+      this.mensajeResenaError.set('No se pudo asociar la película en la base de datos.');
+      return;
+    }
+
+    const comentario = this.comentarioResena().trim();
+    if (!comentario) {
+      this.mensajeResenaError.set('Por favor escribí un comentario sobre la película.');
+      return;
+    }
+
+    this.guardandoResena.set(true);
+    this.mensajeResenaExito.set(null);
+    this.mensajeResenaError.set(null);
+
+    const { data: resenaGuardada, error } = await this.resenaService.guardarResena(
+      peli.peliculaId,
+      user.id,
+      this.estrellasSeleccionadas(),
+      comentario,
+      peli.resena?.id
+    );
+
+    this.guardandoResena.set(false);
+
+    if (error) {
+      this.mensajeResenaError.set('Ocurrió un error al guardar la opinión. Intentalo nuevamente.');
+    } else {
+      // Actualizar estado local reactivo
+      this.misPeliculas.update(list => list.map(item => {
+        if (item.peliculaId === peli.peliculaId || item.peliculaTitulo === peli.peliculaTitulo) {
+          return {
+            ...item,
+            resena: resenaGuardada || {
+              id: peli.resena?.id || 'temp',
+              pelicula_id: peli.peliculaId!,
+              usuario_id: user.id,
+              estrellas: this.estrellasSeleccionadas(),
+              comentario,
+              created_at: new Date().toISOString()
+            }
+          };
+        }
+        return item;
+      }));
+
+      this.mensajeResenaExito.set('¡Tu calificación y opinión fueron guardadas con éxito!');
+      setTimeout(() => {
+        this.cerrarModalCalificar();
+      }, 1400);
+    }
+  }
+
+  async eliminarCalificacion(peli: PeliculaHistorial): Promise<void> {
+    if (!peli.resena?.id) return;
+    const { error } = await this.resenaService.eliminarResena(peli.resena.id);
+    if (!error) {
+      this.misPeliculas.update(list => list.map(item => {
+        if (item.peliculaId === peli.peliculaId) {
+          return { ...item, resena: null };
+        }
+        return item;
+      }));
+    }
+  }
+}

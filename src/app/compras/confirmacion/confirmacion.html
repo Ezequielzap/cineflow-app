@@ -1,0 +1,221 @@
+<div class="confirmacion-pagina">
+
+  @if (orden(); as o) {
+    <!-- ENCABEZADO DE ÉXITO -->
+    <header class="header-exito">
+      <div class="check-circulo">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+      </div>
+      <h1 class="titulo-exito">¡COMPRA CONFIRMADA!</h1>
+      <p class="subtitulo-exito">
+        Tu reserva está lista. Enviamos los detalles de tu entrada a <strong>{{ o.email }}</strong>.
+      </p>
+    </header>
+
+    <!-- CONTENEDOR TICKET PLANO (2 COLUMNAS SEPARADAS POR LÍNEA VERTICAL PUNTEADA) -->
+    <div class="ticket-contenedor">
+
+      <!-- ================= COLUMNA IZQUIERDA: DETALLES ================= -->
+      <div class="ticket-cuerpo">
+        
+        <!-- PELÍCULA / CONFITERÍA -->
+        @if (o.pelicula && o.funcion) {
+          <div class="pelicula-bloque">
+            <img [src]="o.pelicula.imagen_url" [alt]="o.pelicula.titulo" class="poster-ticket" />
+            <div class="pelicula-info">
+              <span class="badge-formato">{{ o.funcion.formato }} • {{ o.funcion.idioma }}</span>
+              <h2 class="pelicula-titulo">{{ o.pelicula.titulo }}</h2>
+              <div class="pelicula-meta">
+                <span>{{ o.pelicula.generos.join(' • ') }}</span>
+                <span class="punto">·</span>
+                <span>{{ o.pelicula.duracion_minutos }} min</span>
+                <span class="punto">·</span>
+                <span class="badge-clasificacion">{{ o.pelicula.clasificacion }}</span>
+              </div>
+              
+              @if (o.pelicula.clasificacion !== 'ATP') {
+                <p class="alerta-menor-leyenda">
+                  El menor debe ingresar acompañado por un adulto.
+                </p>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="pelicula-bloque">
+            <div class="pelicula-info">
+              <span class="badge-formato">CONFITERÍA EXPRESS</span>
+              <h2 class="pelicula-titulo">Pedido Candy Bar</h2>
+              <p class="alerta-menor-leyenda" style="color: #bbb; border: none; background: transparent; padding: 0;">
+                Retiro inmediato en mostrador CineFlow Avellaneda
+              </p>
+            </div>
+          </div>
+        }
+
+        <div class="linea-punteada"></div>
+
+        <!-- DETALLES EN 2 COLUMNAS LIMPIAS SIN CAJAS -->
+        <div class="detalles-grid">
+          <div class="detalle-col">
+            <div class="detalle-item">
+              <span class="label">COMPLEJO</span>
+              <strong class="valor">CineFlow Avellaneda</strong>
+              <span class="sub">{{ o.funcion?.sala?.nombre || 'Mostrador Candy Bar' }}</span>
+            </div>
+
+            <div class="detalle-item">
+              <span class="label">TITULAR</span>
+              <strong class="valor">{{ o.nombreTitular }}</strong>
+              <span class="sub">{{ o.email }}</span>
+            </div>
+          </div>
+
+          <div class="detalle-col">
+            <div class="detalle-item">
+              <span class="label">FECHA Y HORA</span>
+              <strong class="valor">{{ (o.funcion ? o.funcion.fecha_hora_inicio : o.fechaCompra) | date:'EEEE d/MM • HH:mm' }} hs</strong>
+            </div>
+
+            @if (o.butacas.length > 0) {
+              <div class="detalle-item">
+                <span class="label">BUTACAS ASIGNADAS ({{ o.butacas.length }})</span>
+                <div class="butacas-chips">
+                  @for (b of o.butacas; track b.codigo) {
+                    <span class="chip-butaca">{{ b.codigo }}{{ b.tipo === 'VIP' ? ' (VIP)' : '' }}</span>
+                  }
+                </div>
+              </div>
+            } @else {
+              <div class="detalle-item">
+                <span class="label">TIPO DE PEDIDO</span>
+                <strong class="valor">Retiro en Mostrador</strong>
+                <span class="sub">Sin reserva de butacas</span>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- SECCIÓN CANDY BAR (SI TIENE ITEMS) -->
+        @if (o.candyItems.length > 0) {
+          <div class="linea-punteada"></div>
+          <div class="candy-voucher-bloque">
+            <span class="label">RETIRO EN CANDY BAR</span>
+            <ul class="candy-lista">
+              @for (item of o.candyItems; track item.producto.id) {
+                <li>
+                  <div class="candy-prod">
+                    <span class="cant">{{ item.cantidad }}x</span>
+                    <span class="nombre">{{ item.producto.nombre }}</span>
+                  </div>
+                  <span class="precio">$ {{ item.subtotal }}</span>
+                </li>
+              }
+            </ul>
+            <p class="candy-aviso">Mostrá el código QR en el mostrador para retirar tu pedido.</p>
+          </div>
+        }
+
+        <div class="linea-punteada"></div>
+
+        <!-- DESGLOSE DE PAGO -->
+        <div class="pago-desglose">
+          <div class="fila-pago">
+            <span>Entradas ({{ o.butacas.length }})</span>
+            <span>$ {{ o.subtotalEntradas }}</span>
+          </div>
+
+          @if (o.subtotalCandy > 0) {
+            <div class="fila-pago">
+              <span>Candy Bar</span>
+              <span>$ {{ o.subtotalCandy }}</span>
+            </div>
+          }
+
+          @if (o.descuento > 0) {
+            <div class="fila-pago descuento">
+              <span>Descuento</span>
+              <span>−$ {{ o.descuento }}</span>
+            </div>
+          }
+
+          <div class="fila-pago total">
+            <span class="total-label">TOTAL ABONADO</span>
+            <strong class="total-monto">$ {{ o.totalPagado }}</strong>
+          </div>
+
+          @if (o.puntosGanados) {
+            <div class="fila-pago puntos-ganados">
+              <span class="puntos-label">PUNTOS DE FIDELIZACIÓN</span>
+              <strong class="puntos-monto">+{{ o.puntosGanados }} pts</strong>
+            </div>
+          }
+        </div>
+
+      </div>
+
+
+      <!-- ================= COLUMNA DERECHA: TALÓN QR ================= -->
+      <aside class="ticket-qr-lateral">
+        <span class="qr-titulo">{{ o.funcion ? 'ACCESO A SALA' : 'RETIRO EN CANDY' }}</span>
+        
+        <div class="qr-contenedor">
+          @if (qrDataUrl()) {
+            <img [src]="qrDataUrl()" alt="Código QR de Acceso" class="qr-imagen" />
+          } @else {
+            <div class="qr-cargando">Generando QR...</div>
+          }
+        </div>
+
+        <div class="codigo-manual-box">
+          <span class="label-manual">CÓDIGO MANUAL</span>
+          <strong class="codigo-valor">{{ o.codigoManual }}</strong>
+          <button type="button" class="btn-copiar" (click)="copiarCodigo()">
+            {{ copiado() ? '✓ Copiado' : 'Copiar' }}
+          </button>
+        </div>
+
+        <p class="qr-instruccion">
+          {{ o.funcion 
+            ? 'Presentá este código QR directo desde la pantalla de tu celular en el control de acceso.' 
+            : 'Presentá este código QR en el mostrador del Candy Bar para retirar tu pedido.' }}
+        </p>
+
+        <span class="orden-id-pie">Orden: {{ o.ordenId }}</span>
+      </aside>
+
+    </div>
+
+    <!-- BOTONES DE ACCIÓN INFERIORES -->
+    <div class="acciones-finales">
+      <button 
+        type="button" 
+        class="btn-descargar-pdf" 
+        [disabled]="descargandoPdf()" 
+        (click)="descargarPdf()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span>{{ descargandoPdf() ? 'Generando PDF...' : 'Descargar Comprobante PDF' }}</span>
+      </button>
+
+      <button type="button" class="btn-secundario" (click)="imprimir()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 6 2 18 2 18 9"></polyline>
+          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+          <rect x="6" y="14" width="12" height="8"></rect>
+        </svg>
+        <span>Imprimir Ticket</span>
+      </button>
+
+      <button type="button" class="btn-principal" (click)="volverACartelera()">
+        Volver a la Cartelera
+      </button>
+    </div>
+
+  }
+
+</div>

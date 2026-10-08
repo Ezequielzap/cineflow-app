@@ -1,0 +1,364 @@
+.cartelera-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+  color: #fff;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.seccion-titulo {
+  font-size: 1.7rem;
+  font-weight: 800;
+  margin-bottom: 1.5rem;
+  color: #ffffff;
+  text-align: center;
+}
+
+/* Sección Top 3 Centrada en el medio */
+.top-seccion {
+  margin-bottom: 3rem;
+}
+
+.top-grid-centrado {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: 2.5rem;
+  flex-wrap: wrap;
+  max-width: 950px;
+  margin: 0 auto;
+}
+
+.top-grid-centrado app-pelicula-card {
+  width: 270px;
+}
+
+.separador {
+  border: 0;
+  height: 1px;
+  background: #2a2a2a;
+  margin: 3.5rem 0;
+}
+
+/* Toast Alerta Flotante (RF-09) */
+.toast-alerta {
+  position: fixed;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  background: #18181b;
+  color: #f4f4f5;
+  border: 1px solid #e50914;
+  padding: 0.85rem 1.75rem;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  animation: toastFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes toastFadeIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 15px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* Sección Películas en Preventa y Próximos Estrenos (RN-11, RF-09) */
+.preventa-seccion,
+.proximos-seccion {
+  margin-bottom: 2rem;
+}
+
+.seccion-encabezado,
+.proximos-header {
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+
+.seccion-vacia-caja {
+  background: #16161a;
+  border: 1px dashed #27272a;
+  border-radius: 12px;
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  max-width: 650px;
+  margin: 0 auto 1.5rem auto;
+}
+
+.seccion-vacia-texto {
+  color: #71717a;
+  font-size: 0.95rem;
+  margin: 0;
+  letter-spacing: 0.01em;
+}
+
+.seccion-subtitulo {
+  color: #a1a1aa;
+  font-size: 0.95rem;
+  margin-top: -0.8rem;
+  margin-bottom: 1.5rem;
+}
+
+.proximos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 2rem;
+  justify-content: center;
+}
+
+.proximo-card {
+  background: #18181b;
+  border: 1px solid #27272a;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  cursor: pointer;
+}
+
+.proximo-card:hover {
+  transform: translateY(-6px);
+  border-color: #3f3f46;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.5);
+}
+
+.proximo-poster-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background: #09090b;
+}
+
+.proximo-poster {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+
+.proximo-card:hover .proximo-poster {
+  transform: scale(1.04);
+}
+
+.badge-proximo {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  border-radius: 6px;
+  text-transform: uppercase;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+}
+
+.badge-preventa-activa {
+  background: #e50914;
+  color: #ffffff;
+}
+
+.badge-fecha-estreno {
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.proximo-info {
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.proximo-titulo {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0 0 0.5rem 0;
+  line-height: 1.3;
+}
+
+.proximo-meta {
+  font-size: 0.85rem;
+  color: #a1a1aa;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem 0;
+}
+
+.punto-sep {
+  color: #52525b;
+}
+
+.badge-clasif-proximo {
+  font-size: 0.75rem;
+  padding: 0.15rem 0.45rem;
+  background: #27272a;
+  border: 1px solid #3f3f46;
+  border-radius: 4px;
+  color: #e4e4e7;
+  font-weight: 600;
+}
+
+.proximo-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1.25rem;
+}
+
+.tag-chip {
+  font-size: 0.75rem;
+  padding: 0.2rem 0.55rem;
+  background: #27272a;
+  color: #d4d4d8;
+  border-radius: 4px;
+}
+
+.tag-genero {
+  color: #a1a1aa;
+  background: #202024;
+}
+
+.proximo-acciones {
+  margin-top: auto;
+}
+
+.btn-proximo {
+  width: 100%;
+  padding: 0.7rem 1rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.btn-comprar-preventa {
+  background: #e50914;
+  color: #ffffff;
+  border: none;
+}
+
+.btn-comprar-preventa:hover {
+  background: #f40612;
+  box-shadow: 0 4px 12px rgba(229, 9, 20, 0.4);
+}
+
+.btn-alerta-estreno {
+  background: transparent;
+  color: #e4e4e7;
+  border: 1px solid #3f3f46;
+}
+
+.btn-alerta-estreno:hover {
+  background: #27272a;
+  border-color: #71717a;
+  color: #ffffff;
+}
+
+.btn-alerta-estreno.alerta-activa {
+  background: #14532d;
+  color: #4ade80;
+  border-color: #16a34a;
+}
+
+
+/* Filtros y Buscador */
+.filtros-seccion {
+  margin-bottom: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2rem;
+}
+
+.buscador-caja {
+  display: flex;
+  align-items: center;
+  background: #1e1e1e;
+  border: 1px solid #333;
+  border-radius: 25px;
+  padding: 0.7rem 1.5rem;
+  width: 100%;
+  max-width: 550px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+}
+
+.lupa {
+  margin-right: 0.8rem;
+  font-size: 1.2rem;
+}
+
+.input-busqueda {
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-size: 1rem;
+  width: 100%;
+  outline: none;
+}
+
+.input-busqueda::placeholder {
+  color: #777;
+}
+
+.generos-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.chip {
+  background: #252525;
+  color: #bbb;
+  border: 1px solid #3a3a3a;
+  padding: 0.45rem 1rem;
+  border-radius: 20px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.chip:hover {
+  background: #333;
+  color: #fff;
+}
+
+.chip-activo {
+  background: #e50914 !important;
+  color: #fff !important;
+  border-color: #e50914 !important;
+}
+
+/* Grilla de Todas las Películas */
+.peliculas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 2rem;
+}
+
+.loading, .empty {
+  text-align: center;
+  padding: 3rem;
+  color: #888;
+  font-size: 1.1rem;
+}

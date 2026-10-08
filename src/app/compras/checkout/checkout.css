@@ -1,0 +1,597 @@
+/* ===================================================
+   CHECKOUT CINEFLOW - TEMA OSCURO (DARK CINEMA)
+   Armonizado con la paleta de Cartelera, Detalle y Candy Bar.
+   Sin cajas artificiales, distribución idéntica y limpia.
+   =================================================== */
+
+.cinemark-checkout-page {
+  background-color: #121212;
+  color: #ffffff;
+  min-height: 100vh;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  padding-bottom: 5rem;
+}
+
+/* TOP BAR CON FLECHA DE REGRESO */
+.top-nav-bar {
+  display: flex;
+  align-items: center;
+  padding: 0.8rem 2rem;
+  border-bottom: 1px solid #222222;
+  background-color: #121212;
+}
+
+.btn-top-icon {
+  width: 36px;
+  height: 36px;
+  background-color: #1e1e1e;
+  border: 1px solid #2e2e2e;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 1.1rem;
+  transition: all 0.2s ease;
+}
+
+.btn-top-icon:hover {
+  background-color: #2a2a2a;
+  border-color: #444444;
+}
+
+/* LAYOUT EN 2 COLUMNAS (FORMULARIO + RESUMEN) */
+.checkout-layout {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+@media (max-width: 950px) {
+  .checkout-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ================= COLUMNA IZQUIERDA: PAGO Y DATOS ================= */
+.col-pago {
+  padding: 2.5rem 3rem 4rem 1.5rem;
+}
+
+.titulo-principal {
+  font-size: 2.2rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin: 0 0 2rem 0;
+  color: #ffffff;
+}
+
+.seccion-bloque {
+  margin-bottom: 2.5rem;
+}
+
+.subtitulo-bloque {
+  font-size: 24px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin: 0 0 1rem 0;
+  color: #ffffff;
+}
+
+/* ================= MÉTODOS DE PAGO: IGUAL TAMAÑO ================= */
+.metodos-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  max-width: 480px;
+}
+
+.metodo-btn {
+  height: 56px;
+  width: 100%;
+  padding: 0 1.2rem;
+  border-radius: 8px;
+  border: 1px solid #2a2a2a;
+  background-color: #1e1e1e;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  color: #ffffff;
+  transition: all 0.2s ease;
+  box-sizing: border-box;
+}
+
+.metodo-btn:hover {
+  background-color: #282828;
+  border-color: #3d3d3d;
+}
+
+.metodo-btn.activo {
+  background-color: #e50914 !important;
+  border-color: #e50914 !important;
+  color: #ffffff !important;
+}
+
+.metodo-btn.activo .check-icon {
+  color: #ffffff;
+}
+
+.check-icon {
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.icono-metodo {
+  stroke: currentColor;
+  flex-shrink: 0;
+}
+
+.mp-logo {
+  height: 32px;
+  width: auto;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+/* ================= FORMULARIOS: CAMPOS OSCUROS PLANOS ================= */
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+}
+
+.input-box {
+  background-color: #1e1e1e;
+  border-radius: 8px;
+  padding: 0.65rem 1rem;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #2a2a2a;
+  transition: border-color 0.2s ease;
+  box-sizing: border-box;
+}
+
+.input-box.full-width {
+  grid-column: span 2;
+}
+
+/* Foco en el rojo corporativo o gris suave elegante */
+.input-box:focus-within {
+  border-color: #e50914;
+}
+
+.input-box label {
+  font-size: 0.74rem;
+  color: #888888;
+  margin-bottom: 0.25rem;
+  font-weight: 500;
+}
+
+.input-box input {
+  background: transparent;
+  border: none;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #ffffff;
+  outline: none;
+  padding: 0;
+  width: 100%;
+}
+
+.input-box input::placeholder {
+  color: #555555;
+}
+
+/* ELIMINAR CUALQUIER OUTLINE O BORDE AZUL POR DEFECTO DEL NAVEGADOR */
+input:focus,
+button:focus,
+select:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* Evitar fondo blanco o azul de autocompletado en navegadores */
+input:-webkit-autofill,
+input:-webkit-autofill:hover, 
+input:-webkit-autofill:focus, 
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 30px #1e1e1e inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+  box-shadow: 0 0 0 30px #1e1e1e inset !important;
+  caret-color: #ffffff;
+  border: none !important;
+  outline: none !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* ================= FECHA DE NACIMIENTO ================= */
+.fecha-box {
+  grid-column: span 2;
+}
+
+/* ALERTA DE EDAD */
+.alerta-bloqueo {
+  margin-top: 0.8rem;
+  background-color: #3b1212;
+  border-left: 4px solid #ef4444;
+  color: #fca5a5;
+  padding: 0.8rem 1rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* ================= CUPONES DE DESCUENTO ================= */
+.cupon-inline {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.cupon-txt-input {
+  flex: 1;
+  background-color: #1e1e1e;
+  border: 1px solid #2a2a2a;
+  border-radius: 8px;
+  padding: 0.8rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #ffffff;
+  outline: none;
+}
+
+.cupon-txt-input:focus {
+  border-color: #e50914;
+}
+
+.btn-aplicar-cupon {
+  background-color: #e50914;
+  color: #ffffff;
+  border: none;
+  padding: 0 1.5rem;
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.btn-aplicar-cupon:hover {
+  background-color: #b80710;
+}
+
+.error-msg {
+  color: #ef4444;
+  font-size: 0.8rem;
+  margin: 0.4rem 0 0 0;
+  font-weight: 600;
+}
+
+.cupon-aplicado-badge {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #14532d;
+  color: #4ade80;
+  padding: 0.8rem 1rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.btn-quitar {
+  background: none;
+  border: none;
+  color: #4ade80;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* ================= TÉRMINOS Y CONDICIONES ================= */
+.terminos-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.check-line {
+  display: flex;
+  gap: 0.8rem;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.check-line input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  margin-top: 0.15rem;
+  accent-color: #e50914;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.check-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.check-text p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #aaaaaa;
+  line-height: 1.45;
+}
+
+.link-terminos {
+  font-size: 0.8rem;
+  color: #888888;
+  text-decoration: underline;
+  font-weight: 500;
+  display: inline-block;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.link-terminos:hover {
+  color: #ffffff;
+}
+
+/* ================= INFORMACIÓN DE TU COMPRA ================= */
+.info-compra-bloque {
+  font-size: 0.82rem;
+  color: #888888;
+  line-height: 1.55;
+}
+
+.info-compra-bloque p {
+  margin: 0 0 0.85rem 0;
+}
+
+.info-compra-bloque strong {
+  font-weight: 700;
+  color: #dddddd;
+}
+
+/* ================= COLUMNA DERECHA: RESUMEN LATERAL ================= */
+.col-resumen {
+  border-left: 1px solid #222222;
+  padding: 2.5rem 1.5rem 6rem 2rem;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.titulo-resumen {
+  font-size: 1.4rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  margin: 0 0 1.5rem 0;
+  color: #ffffff;
+}
+
+.item-resumen-bloque {
+  margin-bottom: 1.3rem;
+}
+
+.item-resumen-bloque .sub-label {
+  display: block;
+  font-size: 0.8rem;
+  color: #888888;
+  margin-bottom: 0.4rem;
+}
+
+.pelicula-fila {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+}
+
+.poster-mini {
+  width: 100px;
+  height: 160px;
+  object-fit: cover;
+  border-radius: 6px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
+}
+
+.pelicula-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.pelicula-txt strong {
+  font-size: 0.88rem;
+  color: #ffffff;
+}
+
+.pelicula-txt span {
+  font-size: 0.78rem;
+  color: #888888;
+}
+
+.item-con-icono {
+  display: flex;
+  gap: 0.8rem;
+  align-items: flex-start;
+}
+
+.icono-cuadrado {
+  width: 38px;
+  height: 38px;
+  background-color: #1e1e1e;
+  border: 1px solid #2a2a2a;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #aaaaaa;
+  flex-shrink: 0;
+}
+
+.txt-lineas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.txt-lineas strong {
+  font-size: 0.88rem;
+  color: #ffffff;
+}
+
+.txt-lineas span {
+  font-size: 0.8rem;
+  color: #888888;
+}
+
+.txt-lineas span:last-child {
+  text-transform: capitalize;
+}
+
+/* DESGLOSE PRECIOS */
+.desglose-precio {
+  margin-top: 1.5rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid #222222;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.fila-precio {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  color: #aaaaaa;
+}
+
+.fila-precio strong {
+  color: #ffffff;
+}
+
+.fila-precio.descuento {
+  color: #4ade80;
+}
+
+.fila-precio.descuento strong {
+  color: #4ade80;
+}
+
+.fila-precio.credito-descuento {
+  color: #2ecc71;
+}
+
+.fila-precio.credito-descuento strong {
+  color: #2ecc71;
+}
+
+.fila-precio.puntos-info {
+  color: #f39c12;
+  border-top: 1px dashed #262626;
+  padding-top: 8px;
+  margin-top: 4px;
+}
+
+.fila-precio.puntos-info .puntos-valor {
+  color: #f39c12;
+  font-weight: 700;
+}
+
+/* ================= BARRA FIJA CONFIRMAR (TOTAL + CONTINUAR) ================= */
+.barra-confirmar-fija {
+  position: sticky;
+  bottom: 1rem;
+  margin-top: 2rem;
+  background-color: #181818;
+  border: 1px solid #2e2e2e;
+  color: #ffffff;
+  border-radius: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.7rem 1.2rem;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7);
+}
+
+.total-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.icono-bolsa {
+  stroke: #ffffff;
+}
+
+.monto-final {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.btn-continuar-negro {
+  background-color: #e50914;
+  color: #ffffff;
+  border: none;
+  font-size: 0.9rem;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 0.6rem 1.4rem;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.btn-continuar-negro:hover:not(:disabled) {
+  background-color: #b80710;
+  box-shadow: 0 0 15px rgba(229, 9, 20, 0.4);
+}
+
+.btn-continuar-negro:disabled {
+  opacity: 0.35;
+  background-color: #333333;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Estilos para saldo de billetera virtual (RF-04) */
+.seccion-credito {
+  border-left: 3px solid #2ecc71;
+  padding-left: 16px;
+}
+
+.subtexto-credito {
+  font-size: 0.8rem;
+  color: #2ecc71;
+  margin-top: 2px;
+  display: block;
+}
+
+.aviso-total-cubierto {
+  background-color: rgba(46, 204, 113, 0.1);
+  border: 1px solid #2ecc71;
+  color: #2ecc71;
+  padding: 14px 18px;
+  border-radius: 6px;
+  margin-bottom: 16px;
+  font-size: 0.9rem;
+}
+
+.fila-precio.credito-descuento {
+  color: #2ecc71;
+}
+
+.fila-precio.credito-descuento strong {
+  color: #2ecc71;
+}
