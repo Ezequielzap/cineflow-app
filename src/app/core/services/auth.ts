@@ -37,28 +37,58 @@ export class AuthService {
   readonly esEmpleado = computed(() => this.rol() === 'EMPLEADO' || this.rol() === 'ADMIN');
   readonly esAdmin = computed(() => this.rol() === 'ADMIN');
 
+  private inicializacionPromise: Promise<void>;
+
   constructor() {
-    this.iniciarSesionActual();
+    this.inicializacionPromise = this.iniciarSesionActual();
   }
 
   // Verifica si ya había una sesión guardada en el navegador (Local Storage)
   private async iniciarSesionActual() {
-    const { data: { session } } = await this.supabaseService.auth.getSession();
-    this._usuario.set(session?.user ?? null);
-    if (session?.user) {
-      this.refrescarPerfil();
+    try {
+      const { data: { session } } = await this.supabaseService.auth.getSession();
+      this._usuario.set(session?.user ?? null);
+      if (session?.user) {
+        await this.refrescarPerfil();
+        // Si el usuario es empleado o admin y entra en la raíz o login, redirigir a su panel
+        const currentUrl = this.router.url;
+        if (this.rol() === 'EMPLEADO' && (currentUrl === '/' || currentUrl === '' || currentUrl === '/login')) {
+          this.router.navigate(['/perfil']);
+        } else if (this.rol() === 'ADMIN' && (currentUrl === '/' || currentUrl === '' || currentUrl === '/login')) {
+          this.router.navigate(['/admin']);
+        }
+      }
+    } catch (e) {
+      console.error('Error al inicializar sesión:', e);
     }
 
     // Escucha cambios en tiempo real (login, logout, token expirado)
-    this.supabaseService.auth.onAuthStateChange((_event, session) => {
+    this.supabaseService.auth.onAuthStateChange(async (_event, session) => {
       this._usuario.set(session?.user ?? null);
       if (session?.user) {
-        this.refrescarPerfil();
+        await this.refrescarPerfil();
+        const currentUrl = this.router.url;
+        if (this.rol() === 'EMPLEADO' && (currentUrl === '/' || currentUrl === '' || currentUrl === '/login')) {
+          this.router.navigate(['/perfil']);
+        } else if (this.rol() === 'ADMIN' && (currentUrl === '/' || currentUrl === '' || currentUrl === '/login')) {
+          this.router.navigate(['/admin']);
+        }
       } else {
         this.puntosFidelidad.set(0);
         this.rol.set(null);
       }
     });
+  }
+
+  // Esperar a que se termine la lectura inicial de la sesión almacenada
+  async esperarSesion(): Promise<void> {
+    await this.inicializacionPromise;
+  }
+
+  // Obtener el usuario una vez que la sesión inicial fue verificada
+  async obtenerUsuario(): Promise<User | null> {
+    await this.inicializacionPromise;
+    return this._usuario();
   }
 
   // Consulta el saldo actualizado de puntos y el rol en la tabla usuarios
@@ -91,6 +121,7 @@ export class AuthService {
   }
 
   async obtenerRol(): Promise<'CLIENTE' | 'EMPLEADO' | 'ADMIN' | null> {
+    await this.inicializacionPromise;
     if (this.rol()) return this.rol();
     await this.refrescarPerfil();
     return this.rol();

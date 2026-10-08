@@ -22,8 +22,17 @@ export class Cartelera implements OnInit {
     this.compraStore.limpiarCarrito();
   }
 
-  ngOnInit(): void {
+  async ngOnInit(): Promise<void> {
     this.compraStore.limpiarCarrito();
+    const rol = await this.authService.obtenerRol();
+    if (rol === 'EMPLEADO') {
+      this.router.navigate(['/perfil']);
+      return;
+    }
+    if (rol === 'ADMIN') {
+      this.router.navigate(['/admin']);
+      return;
+    }
   }
 
   // Atajos directos a las Signals del Store

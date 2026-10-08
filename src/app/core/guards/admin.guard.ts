@@ -20,7 +20,7 @@ export const adminGuard: CanActivateFn = async (route, state) => {
 
   // Si es empleado o cliente, redirige a su área correspondiente
   if (rol === 'EMPLEADO') {
-    return router.createUrlTree(['/empleado']);
+    return router.createUrlTree(['/perfil']);
   }
 
   return router.createUrlTree(['/']);

@@ -135,7 +135,7 @@ export class Perfil implements OnInit {
     this.cargando.set(true);
     this.mensajeError.set(null);
 
-    const user = this.authService.usuario();
+    const user = await this.authService.obtenerUsuario();
     if (!user) {
       this.cargando.set(false);
       return;
