@@ -150,10 +150,13 @@
 
 /* ENTRADA MANUAL */
 .entrada-manual-caja {
-  background-color: #0c0c0e;
-  border: 1px solid #1c1c1f;
-  border-radius: 12px;
-  padding: 1.5rem;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  max-width: 480px;
+  width: 100%;
+  margin: 0 auto;
 }
 
 .lbl-manual {
@@ -161,7 +164,7 @@
   font-size: 0.85rem;
   color: #a1a1aa;
   font-weight: 600;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.65rem;
 }
 
 .input-grupo {
@@ -171,12 +174,12 @@
 
 .input-codigo {
   flex: 1;
-  background-color: #18181b;
+  background-color: #141416;
   border: 1px solid #27272a;
   color: #ffffff;
-  padding: 0.8rem 1rem;
+  padding: 0.75rem 1rem;
   border-radius: 8px;
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-family: monospace;
   font-weight: 700;
   letter-spacing: 1px;
@@ -211,9 +214,12 @@
 
 /* ALERTAS */
 .alerta-bloque {
-  padding: 1rem 1.25rem;
+  max-width: 480px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0.85rem 1.25rem;
   border-radius: 8px;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 600;
   text-align: center;
 }

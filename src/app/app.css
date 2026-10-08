@@ -11,6 +11,10 @@
   gap:50px;
 }
 
+.navbar.nav-empleado {
+  gap: 340px;
+}
+
 .logo {
   display: flex;
   align-items: center;
