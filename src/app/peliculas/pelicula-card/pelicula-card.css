@@ -11,10 +11,11 @@
   /* Transición suave para el zoom */
   transition: transform 0.35s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.35s ease;
 }
-/* EFECTO HOVER: SE AGRANDA Y RESALTA */
+/* EFECTO HOVER: SUTIL ELEVACION Y SOMBRA NEGRA */
 .card:hover {
-  transform: scale(1.08) translateY(-10px);
-  box-shadow: 0 18px 40px rgba(229, 9, 20, 0.45);
+  transform: translateY(-8px);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.8);
+  border: 1px solid #3f3f46;
   z-index: 10;
 }
 
@@ -91,12 +92,13 @@
 }
 
 .badge-edad {
-  background: #333;
-  color: #ff4d4d;
+  background: #27272a;
+  color: #f4f4f5;
+  border: 1px solid #3f3f46;
   font-weight: 700;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 4px;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
 }
 
 .sinopsis {
@@ -125,19 +127,7 @@
   border-radius: 4px;
   font-size: 0.7rem;
   font-weight: 600;
-}
-
-.tag-formato {
-  background: #e50914;
-  color: #fff;
-}
-
-.tag-idioma {
-  background: #2a2a2a;
-  color: #ccc;
-}
-
-.tag-genero {
-  background: #1a3a5a;
-  color: #8ac4ff;
+  background: #27272a;
+  color: #d4d4d8;
+  border: 1px solid #3f3f46;
 }

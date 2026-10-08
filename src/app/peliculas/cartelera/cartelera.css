@@ -170,8 +170,9 @@
 }
 
 .badge-fecha-estreno {
-  background: #2563eb;
-  color: #ffffff;
+  background: #27272a;
+  color: #f4f4f5;
+  border: 1px solid #3f3f46;
 }
 
 .proximo-info {

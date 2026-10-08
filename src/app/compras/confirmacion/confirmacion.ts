@@ -70,10 +70,6 @@ export class Confirmacion {
     }
   }
 
-  imprimir(): void {
-    window.print();
-  }
-
   async descargarPdf(): Promise<void> {
     const o = this.orden();
     if (!o || this.descargandoPdf()) return;

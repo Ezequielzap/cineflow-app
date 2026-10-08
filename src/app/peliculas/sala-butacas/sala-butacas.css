@@ -1,6 +1,6 @@
 .sala-contenedor {
   min-height: 100vh;
-  background-color: #0b0b0b;
+  background-color: #000000;
   color: #ffffff;
   padding: 1.5rem 1rem 8rem 1rem;
   display: flex;
@@ -16,18 +16,28 @@
 }
 
 .btn-volver {
-  display: inline-block;
-  color: #888;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #ffffff;
+  background: #1c1c1f;
+  border: 1px solid #38383e;
+  border-radius: 8px;
+  padding: 0.5rem 1rem;
   text-decoration: none;
   font-size: 0.85rem;
   font-weight: 700;
-  letter-spacing: 1px;
-  margin-bottom: 0.75rem;
-  transition: color 0.2s ease;
+  letter-spacing: 0.5px;
+  margin-bottom: 1.25rem;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 }
 
 .btn-volver:hover {
-  color: #fff;
+  background: #27272a;
+  border-color: #52525b;
+  color: #ffffff;
+  transform: translateX(-3px);
 }
 
 .pelicula-titulo {
@@ -280,8 +290,8 @@
   bottom: 0;
   left: 0;
   right: 0;
-  background-color: #141414;
-  border-top: 2px solid #262626;
+  background-color: #000000;
+  border-top: 1px solid #1c1c1f;
   padding: 1rem 2rem;
   display: flex;
   justify-content: space-between;

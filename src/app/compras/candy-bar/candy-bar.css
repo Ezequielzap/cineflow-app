@@ -1,6 +1,6 @@
 .candy-contenedor {
   min-height: 100vh;
-  background-color: #0b0b0b;
+  background-color: #000000;
   color: #ffffff;
   padding: 1.5rem 2rem 8rem 2rem;
   max-width: 1200px;
@@ -9,20 +9,28 @@
 
 /* HEADER */
 .btn-volver {
-  background: none;
-  border: none;
-  color: #888;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: #1c1c1f;
+  border: 1px solid #38383e;
+  border-radius: 8px;
+  color: #ffffff;
   font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: 0.5px;
   cursor: pointer;
-  padding: 0;
-  margin-bottom: 1rem;
-  transition: color 0.2s ease;
+  padding: 0.5rem 1rem;
+  margin-bottom: 1.25rem;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 }
 
 .btn-volver:hover {
-  color: #fff;
+  background: #27272a;
+  border-color: #52525b;
+  color: #ffffff;
+  transform: translateX(-3px);
 }
 
 .titulo-pagina {
@@ -239,8 +247,8 @@
   bottom: 0;
   left: 0;
   right: 0;
-  background-color: #111111;
-  border-top: 1px solid #222;
+  background-color: #000000;
+  border-top: 1px solid #1c1c1f;
   padding: 1rem 2.5rem;
   display: flex;
   justify-content: space-between;

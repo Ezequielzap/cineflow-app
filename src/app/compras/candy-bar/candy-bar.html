@@ -2,9 +2,11 @@
 
   <!-- CABECERA -->
   <header class="candy-header">
-    <button type="button" class="btn-volver" (click)="volverAtras()">
-      ‹ {{ funcion() ? 'VOLVER A SELECCIÓN DE BUTACAS' : 'VOLVER A LA CARTELERA' }}
-    </button>
+    @if (funcion()) {
+      <button type="button" class="btn-volver" (click)="volverAtras()">
+        ‹ VOLVER A SELECCIÓN DE BUTACAS
+      </button>
+    }
 
     @if (pelicula(); as p) {
       <div class="resumen-top">

@@ -1,9 +1,10 @@
-import { Component, computed, signal, inject } from '@angular/core';
+import { Component, computed, signal, inject, OnInit } from '@angular/core';
 import { PeliculaStore } from '../../pelicula.store';
 import { PeliculaCard } from '../pelicula-card/pelicula-card';
 import { Router } from '@angular/router';
 import { Pelicula } from '../../core/models/pelicula.model';
 import { AuthService } from '../../core/services/auth';
+import { CompraStore } from '../../core/services/compra.store';
 
 @Component({
   imports: [PeliculaCard],
@@ -11,10 +12,19 @@ import { AuthService } from '../../core/services/auth';
   styleUrl: './cartelera.css',
   templateUrl: './cartelera.html',
 })
-export class Cartelera {
+export class Cartelera implements OnInit {
   protected readonly store = inject(PeliculaStore);
   private readonly router = inject(Router);
   readonly authService = inject(AuthService);
+  private readonly compraStore = inject(CompraStore);
+
+  constructor() {
+    this.compraStore.limpiarCarrito();
+  }
+
+  ngOnInit(): void {
+    this.compraStore.limpiarCarrito();
+  }
 
   // Atajos directos a las Signals del Store
   protected readonly peliculas = this.store.peliculas;
