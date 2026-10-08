@@ -50,6 +50,23 @@ export class Login {
     this.mostrarPassword.update(visible => !visible);
   }
 
+  // Carga rápida de credenciales para testing y corrección de la cátedra
+  cargarCredencialesDemo(tipo: 'CLIENTE' | 'EMPLEADO' | 'ADMIN') {
+    this.modo.set('login');
+    this.errorMensaje.set(null);
+    this.exitoMensaje.set(null);
+    if (tipo === 'CLIENTE') {
+      this.email = 'ezequielzapata71@gmail.com';
+      this.password = '';
+    } else if (tipo === 'EMPLEADO') {
+      this.email = 'ezequielempleado@gmail.com';
+      this.password = 'Password123!';
+    } else if (tipo === 'ADMIN') {
+      this.email = 'ezequieladmin@gmail.com';
+      this.password = 'Password123!';
+    }
+  }
+
   // Iniciar sesión con proveedores OAuth (Google o GitHub)
   async loginConOAuth(proveedor: 'google' | 'github') {
     this.errorMensaje.set(null);
@@ -127,6 +144,8 @@ export class Login {
         this.errorMensaje.set('Correo o contraseña incorrectos.');
       } else if (err.message?.includes('User already registered')) {
         this.errorMensaje.set('Ya existe una cuenta registrada con este correo.');
+      } else if (err.message?.includes('Email not confirmed')) {
+        this.errorMensaje.set('El correo aún no fue confirmado en Supabase. Confirmalo en Authentication > Users o ejecutá el script en SQL Editor.');
       } else {
         this.errorMensaje.set(err.message || 'Ocurrió un error inesperado.');
       }

@@ -22,6 +22,22 @@
       </p>
     </div>
 
+    <!-- Acceso Rápido para Testing y Corrección Docente -->
+    <div class="demo-accounts-box">
+      <span class="demo-box-label">ACCESOS RÁPIDOS (PRUEBAS Y CORRECCIÓN)</span>
+      <div class="demo-buttons-row">
+        <button type="button" class="btn-demo-pill pill-admin" (click)="cargarCredencialesDemo('ADMIN')">
+          ADMIN
+        </button>
+        <button type="button" class="btn-demo-pill pill-empleado" (click)="cargarCredencialesDemo('EMPLEADO')">
+          EMPLEADO
+        </button>
+        <button type="button" class="btn-demo-pill pill-cliente" (click)="cargarCredencialesDemo('CLIENTE')">
+          CLIENTE
+        </button>
+      </div>
+    </div>
+
     <!-- Pestañas para alternar modo -->
     <div class="tabs-modo">
       <button 
