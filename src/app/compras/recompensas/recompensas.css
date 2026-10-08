@@ -392,21 +392,62 @@
   font-size: 1.3rem;
 }
 
+.canje-item-card.canje-entregado {
+  opacity: 0.85;
+  border-left: 3px solid #22c55e;
+}
+
 .canje-info-col {
   flex: 1;
+}
+
+.canje-titulo-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.25rem;
+}
+
+.badge-estado {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.badge-estado.pendiente {
+  background-color: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.badge-estado.entregado {
+  background-color: rgba(34, 197, 94, 0.15);
+  color: #22c55e;
+  border: 1px solid rgba(34, 197, 94, 0.4);
 }
 
 .canje-titulo {
   font-size: 1.05rem;
   font-weight: 800;
   color: #ffffff;
-  margin: 0 0 0.25rem 0;
+  margin: 0;
 }
 
 .canje-fecha {
   font-size: 0.8rem;
   color: #71717a;
   margin: 0;
+}
+
+.canje-fecha-entrega {
+  font-size: 0.75rem;
+  color: #22c55e;
+  margin: 0.25rem 0 0 0;
+  font-weight: 600;
 }
 
 .canje-puntos-col {
@@ -652,6 +693,44 @@
 
 .btn-cerrar-voucher:hover {
   background-color: #b80710;
+}
+
+.alerta-voucher-entregado {
+  background-color: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1.25rem;
+  text-align: center;
+}
+
+.badge-entregado-banner {
+  display: inline-block;
+  background-color: #22c55e;
+  color: #000000;
+  font-weight: 900;
+  font-size: 0.72rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 4px;
+  margin-bottom: 0.35rem;
+  letter-spacing: 0.5px;
+}
+
+.alerta-voucher-txt {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #86efac;
+  line-height: 1.35;
+}
+
+.qr-box.qr-opaco {
+  opacity: 0.5;
+  filter: grayscale(100%);
+}
+
+.voucher-instruccion.usado {
+  color: #ef4444;
+  font-weight: 700;
 }
 
 @media (max-width: 800px) {

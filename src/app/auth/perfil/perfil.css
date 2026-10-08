@@ -568,6 +568,32 @@
   color: #ffffff;
 }
 
+.ticket-candy-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  border-radius: 6px;
+  padding: 4px 8px;
+  margin: 4px 0 2px 0;
+}
+
+.candy-mini-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #f59e0b;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.candy-mini-txt {
+  font-size: 0.78rem;
+  color: #fef3c7;
+  font-weight: 600;
+}
+
 .ticket-codigo {
   color: #71717a;
   font-size: 0.8rem;
@@ -782,6 +808,30 @@
 
 .qr-butacas strong {
   color: #ffffff;
+}
+
+.qr-candy-info-box {
+  background-color: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 8px 0 2px 0;
+}
+
+.qr-candy-label {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #f59e0b;
+  letter-spacing: 0.5px;
+  margin-bottom: 2px;
+}
+
+.qr-candy-items {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0;
 }
 
 .qr-imagen-wrapper {

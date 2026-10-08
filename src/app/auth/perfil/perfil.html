@@ -155,6 +155,13 @@
                       <p class="ticket-butacas">Butacas: <strong>{{ orden.butacas_texto }}</strong></p>
                     }
 
+                    @if (orden.candy_items_texto) {
+                      <div class="ticket-candy-box">
+                        <span class="candy-mini-tag">Candy Bar:</span>
+                        <span class="candy-mini-txt">{{ orden.candy_items_texto }}</span>
+                      </div>
+                    }
+
                     <p class="ticket-codigo">Código: <strong>{{ orden.codigo_manual }}</strong></p>
                   </div>
                 </div>
@@ -166,9 +173,11 @@
                     <span class="status-chip" [class.validado]="orden.entrada_validada">
                       {{ orden.entrada_validada ? 'Ingreso a Sala Validado' : 'Entrada a Sala Pendiente' }}
                     </span>
-                    <span class="status-chip" [class.validado]="orden.candy_entregado">
-                      {{ orden.candy_entregado ? 'Candy Bar Entregado' : 'Retiro Candy Bar Pendiente' }}
-                    </span>
+                    @if (orden.candy_items_texto) {
+                      <span class="status-chip" [class.validado]="orden.candy_entregado">
+                        {{ orden.candy_entregado ? 'Candy Bar Entregado' : 'Retiro Candy Bar Pendiente' }}
+                      </span>
+                    }
                   </div>
 
                   <div class="ticket-totales">
@@ -633,6 +642,12 @@
             <p class="qr-fecha">{{ ordenSeleccionadaQr()?.fecha_hora_inicio | date:'EEEE d/MM • HH:mm' }} hs</p>
           }
           <p class="qr-butacas">Butacas: <strong>{{ ordenSeleccionadaQr()?.butacas_texto }}</strong></p>
+          @if (ordenSeleccionadaQr()?.candy_items_texto) {
+            <div class="qr-candy-info-box">
+              <span class="qr-candy-label">CANDY BAR INCLUIDO:</span>
+              <p class="qr-candy-items">{{ ordenSeleccionadaQr()?.candy_items_texto }}</p>
+            </div>
+          }
         </div>
 
         <div class="qr-imagen-wrapper">
@@ -652,7 +667,11 @@
         </div>
 
         <p class="qr-instruccion">
-          Presentá este código QR en la entrada a la sala o en el sector de Candy Bar para retirar tu pedido.
+          @if (ordenSeleccionadaQr()?.candy_items_texto) {
+            Presentá este código QR tanto en el control de acceso a sala como en el Candy Bar para retirar tus productos.
+          } @else {
+            Presentá este código QR en el acceso a sala para validar tus entradas.
+          }
         </p>
 
         <div class="qr-modal-acciones">

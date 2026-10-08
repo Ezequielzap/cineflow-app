@@ -394,7 +394,7 @@ export class Checkout {
       if (ordenCreada?.id && this.itemsCandy().length > 0) {
         const itemsCandyDb = this.itemsCandy().map(item => ({
           orden_id: ordenCreada.id,
-          nombre_item: item.producto.nombre,
+          producto_candy_id: item.producto.id,
           cantidad: item.cantidad,
           precio_unitario: item.producto.precio,
           subtotal: item.subtotal

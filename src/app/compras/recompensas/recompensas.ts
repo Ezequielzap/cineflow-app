@@ -37,6 +37,9 @@ export class Recompensas implements OnInit {
     fecha: string;
     puntos: number;
     qrDataUrl: string;
+    entregado: boolean;
+    fechaEntrega?: string | null;
+    codigo: string;
   } | null>(null);
 
   readonly mensajeExito = signal<string | null>(null);
@@ -141,7 +144,10 @@ export class Recompensas implements OnInit {
         tipo: canje.tipo_recompensa,
         fecha: canje.created_at,
         puntos: canje.puntos_gastados,
-        qrDataUrl
+        qrDataUrl,
+        entregado: Boolean(canje.entregado),
+        fechaEntrega: canje.fecha_entrega,
+        codigo: token
       });
     } catch (err) {
       console.error(err);

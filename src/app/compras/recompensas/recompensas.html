@@ -157,13 +157,23 @@
       } @else {
         <div class="canjes-lista">
           @for (c of recompensaService.misCanjes(); track c.id) {
-            <article class="canje-item-card">
+            <article class="canje-item-card" [class.canje-entregado]="c.entregado">
               <div class="canje-icono-col">
                 <span class="icono-premio">★</span>
               </div>
               <div class="canje-info-col">
-                <h4 class="canje-titulo">{{ c.tipo_recompensa }}</h4>
+                <div class="canje-titulo-row">
+                  <h4 class="canje-titulo">{{ c.tipo_recompensa }}</h4>
+                  @if (c.entregado) {
+                    <span class="badge-estado entregado">RETIRADO / CANJEADO</span>
+                  } @else {
+                    <span class="badge-estado pendiente">DISPONIBLE PARA RETIRO</span>
+                  }
+                </div>
                 <p class="canje-fecha">Canjeado el {{ c.created_at | date:'d/MM/yyyy • HH:mm' }} hs</p>
+                @if (c.entregado && c.fecha_entrega) {
+                  <p class="canje-fecha-entrega">Retirado en Candy Bar el {{ c.fecha_entrega | date:'d/MM/yyyy • HH:mm' }} hs</p>
+                }
               </div>
               <div class="canje-puntos-col">
                 <span class="puntos-gastados">−{{ c.puntos_gastados }} pts</span>
@@ -258,17 +268,38 @@
   <!-- MODAL: VER QR DEL HISTORIAL -->
   @if (qrHistorialSeleccionado(); as q) {
     <div class="modal-backdrop" (click)="cerrarModalHistorial()">
-      <div class="modal-card modal-voucher" (click)="$event.stopPropagation()">
+      <div class="modal-card modal-voucher" [class.entregado-modal]="q.entregado" (click)="$event.stopPropagation()">
+        @if (q.entregado) {
+          <div class="alerta-voucher-entregado">
+            <span class="badge-entregado-banner">VOUCHER YA UTILIZADO</span>
+            <p class="alerta-voucher-txt">
+              Este beneficio ya fue retirado en Candy Bar
+              @if (q.fechaEntrega) {
+                el {{ q.fechaEntrega | date:'d/MM/yyyy' }} a las {{ q.fechaEntrega | date:'HH:mm' }} hs.
+              } @else {
+                previamente.
+              }
+            </p>
+          </div>
+        }
+
         <h3 class="modal-titulo">{{ q.tipo }}</h3>
         <p class="modal-bajada">Canjeado el {{ q.fecha | date:'d/MM/yyyy • HH:mm' }} hs (−{{ q.puntos }} pts)</p>
 
-        <div class="qr-box">
+        <div class="qr-box" [class.qr-opaco]="q.entregado">
           <img [src]="q.qrDataUrl" alt="Código QR del Voucher" class="qr-img" />
+          <span class="codigo-token">{{ q.codigo }}</span>
         </div>
 
-        <p class="voucher-instruccion">
-          Presentá este código QR en el mostrador para validar tu canje.
-        </p>
+        @if (q.entregado) {
+          <p class="voucher-instruccion usado">
+            Este cupón ya fue entregado y no es válido para retiros adicionales.
+          </p>
+        } @else {
+          <p class="voucher-instruccion">
+            Presentá este código QR en el mostrador del cine o Candy Bar para retirar tu beneficio.
+          </p>
+        }
 
         <button type="button" class="btn-cerrar-voucher" (click)="cerrarModalHistorial()">
           Cerrar

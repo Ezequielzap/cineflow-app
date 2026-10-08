@@ -63,10 +63,16 @@ export class EmpleadoService {
         const o = ordenes[0];
 
         // Buscar items de candy asociados a esta orden
-        const { data: itemsCandy } = await this.supabase
+        const { data: itemsCandyDb } = await this.supabase
           .from('items_candy')
-          .select('nombre_item, cantidad, subtotal')
+          .select('cantidad, subtotal, productos_candy(nombre)')
           .eq('orden_id', o.id);
+
+        const itemsCandy: ItemCandyValidacion[] = (itemsCandyDb || []).map((ic: any) => ({
+          nombre_item: ic.productos_candy?.nombre || 'Producto Candy Bar',
+          cantidad: Number(ic.cantidad || 1),
+          subtotal: Number(ic.subtotal || 0)
+        }));
 
         const ordenUI: OrdenValidacionUI = {
           id: o.id,
@@ -82,7 +88,7 @@ export class EmpleadoService {
           fecha_validacion_entrada: o.fecha_validacion_entrada,
           candy_entregado: Boolean(o.candy_entregado),
           fecha_validacion_candy: o.fecha_validacion_candy,
-          items_candy: itemsCandy || []
+          items_candy: itemsCandy
         };
 
         this.ordenActual.set(ordenUI);
@@ -104,18 +110,32 @@ export class EmpleadoService {
           );
 
           if (encontrado) {
+            const tokenCorto = encontrado.id.substring(0, 8).toUpperCase();
+
+            // Verificar si ya fue entregado en logs_auditoria
+            const { data: logsPrevios } = await this.supabase
+              .from('logs_auditoria')
+              .select('fecha_hora')
+              .eq('accion', 'VALIDAR_ENTREGA_CANDY')
+              .ilike('detalle', `%${tokenCorto}%`)
+              .limit(1);
+
+            const yaEntregado = Boolean(logsPrevios && logsPrevios.length > 0);
+            const fechaEntrega = yaEntregado ? logsPrevios![0].fecha_hora : null;
+
             const ordenUI: OrdenValidacionUI = {
               id: encontrado.id,
               email_contacto: 'Beneficiario Programa Fidelización',
               total: 0,
               fecha_compra: encontrado.created_at,
               qr_code: limpio,
-              codigo_manual: tokenLimpio,
+              codigo_manual: `CANJE-${tokenCorto}`,
               pelicula_titulo: 'VOUCHER DE RECOMPENSA FIDELIZACIÓN',
               funcion_horario: 'Canje de Puntos',
               butacas_texto: 'Sin butacas (Premio)',
               entrada_validada: true,
-              candy_entregado: false,
+              candy_entregado: yaEntregado,
+              fecha_validacion_candy: fechaEntrega,
               items_candy: [{
                 nombre_item: encontrado.tipo_recompensa,
                 cantidad: 1,

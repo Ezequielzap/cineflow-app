@@ -34,6 +34,12 @@ export interface PeliculaHistorial {
   resena?: Resena | null;
 }
 
+export interface ItemCandyOrden {
+  nombre: string;
+  cantidad: number;
+  subtotal: number;
+}
+
 export interface OrdenUsuario {
   id: string;
   total: number;
@@ -53,6 +59,8 @@ export interface OrdenUsuario {
   sala_nombre?: string;
   puedeCancelar: boolean;
   motivoNoCancelable?: string;
+  items_candy?: ItemCandyOrden[];
+  candy_items_texto?: string;
 }
 
 @Component({
@@ -168,10 +176,10 @@ export class Perfil implements OnInit {
       const esCliente = !usuarioData?.rol || usuarioData.rol === 'CLIENTE';
 
       if (esCliente) {
-        // 2. Cargar historial de órdenes del usuario vinculadas con items_entrada y función
+        // 2. Cargar historial de órdenes del usuario vinculadas con items_entrada, función y items_candy
         const { data: ordenesData } = await this.supabase
           .from('ordenes_compra')
-          .select('*, items_entrada(id, butaca_id, precio_unitario, funciones(id, fecha_hora_inicio, formato, idioma, sala_id, salas(nombre), peliculas(id, titulo, imagen_url)), butacas(fila, columna, tipo))')
+          .select('*, items_entrada(id, butaca_id, precio_unitario, funciones(id, fecha_hora_inicio, formato, idioma, sala_id, salas(nombre), peliculas(id, titulo, imagen_url)), butacas(fila, columna, tipo)), items_candy(id, cantidad, subtotal, precio_unitario, productos_candy(nombre))')
           .eq('usuario_id', user.id)
           .order('fecha_compra', { ascending: false });
 
@@ -184,6 +192,15 @@ export class Perfil implements OnInit {
             const poster = func?.peliculas?.imagen_url || o.imagen_url;
 
             const evaluacion = this.evaluarCancelacion(o, fechaInicio);
+
+            const candyItems: ItemCandyOrden[] = (o.items_candy || []).map((ci: any) => ({
+              nombre: ci.productos_candy?.nombre || 'Producto Candy',
+              cantidad: ci.cantidad,
+              subtotal: ci.subtotal
+            }));
+            const candyTexto = candyItems.length > 0
+              ? candyItems.map(c => `${c.cantidad}x ${c.nombre}`).join(', ')
+              : '';
 
             return {
               id: o.id,
@@ -203,7 +220,9 @@ export class Perfil implements OnInit {
               fecha_hora_inicio: fechaInicio,
               sala_nombre: salaNombre,
               puedeCancelar: evaluacion.puede,
-              motivoNoCancelable: evaluacion.motivo
+              motivoNoCancelable: evaluacion.motivo,
+              items_candy: candyItems,
+              candy_items_texto: candyTexto
             };
           });
 
@@ -514,6 +533,7 @@ export class Perfil implements OnInit {
         salaNombre: orden.sala_nombre || 'Sala Principal',
         fechaHoraFuncion: orden.fecha_hora_inicio,
         butacasTexto: orden.butacas_texto,
+        candyItemsTexto: orden.candy_items_texto,
         totalPagado: orden.total,
         descuento: orden.descuento_aplicado,
         nombreTitular: this.perfil()?.nombre,

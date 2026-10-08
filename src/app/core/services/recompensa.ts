@@ -81,7 +81,24 @@ export class RecompensaService {
         .order('created_at', { ascending: false });
 
       if (!error && data) {
-        this.misCanjes.set(data as CanjeRecompensa[]);
+        // Consultar los logs de auditoría para determinar cuáles ya fueron validados y entregados
+        const { data: logs } = await this.supabase
+          .from('logs_auditoria')
+          .select('detalle, fecha_hora')
+          .eq('accion', 'VALIDAR_ENTREGA_CANDY');
+
+        const canjesConEstado: CanjeRecompensa[] = data.map((c: any) => {
+          const tokenCorto = c.id.substring(0, 8).toUpperCase();
+          const logMatch = (logs || []).find((l: any) => l.detalle && l.detalle.toUpperCase().includes(tokenCorto));
+
+          return {
+            ...c,
+            entregado: Boolean(c.entregado || !!logMatch),
+            fecha_entrega: c.fecha_entrega || logMatch?.fecha_hora || null
+          };
+        });
+
+        this.misCanjes.set(canjesConEstado);
       }
     } catch (e) {
       console.error('Error cargando historial de canjes:', e);

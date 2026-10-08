@@ -16,4 +16,6 @@ export interface CanjeRecompensa {
   puntos_gastados: number;
   codigo_voucher?: string;
   created_at: string;
+  entregado?: boolean;
+  fecha_entrega?: string | null;
 }
