@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal, Input } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -16,6 +16,8 @@ import { Html5Qrcode } from 'html5-qrcode';
 export class TerminalEmpleado implements OnInit, OnDestroy {
   readonly empleadoService = inject(EmpleadoService);
   readonly authService = inject(AuthService);
+
+  @Input() modoEmbed: boolean = false;
 
   codigoInput = signal<string>('');
   camaraActiva = signal<boolean>(false);

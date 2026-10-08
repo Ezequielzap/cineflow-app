@@ -240,8 +240,9 @@
   color: #ff6b6b;
 }
 
-/* ================= SECCIÓN DE MIS DATOS PERSONALES ================= */
-.seccion-datos {
+/* ================= SECCIÓN DE MIS DATOS PERSONALES Y TERMINAL EMBED ================= */
+.seccion-datos,
+.seccion-terminal-embed {
   animation: fadeInTab 0.25s ease-out;
 }
 

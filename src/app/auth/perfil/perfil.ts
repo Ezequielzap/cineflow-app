@@ -8,6 +8,7 @@ import { CuponService } from '../../core/services/cupon';
 import { Cupon } from '../../core/models/cupon.model';
 import { TicketPdfService } from '../../core/services/ticket-pdf';
 import { ResenaService, Resena } from '../../core/services/resena';
+import { TerminalEmpleado } from '../../empleado/terminal-empleado/terminal-empleado';
 import QRCode from 'qrcode';
 
 export interface PerfilData {
@@ -66,7 +67,7 @@ export interface OrdenUsuario {
 @Component({
   selector: 'app-perfil',
   standalone: true,
-  imports: [RouterLink, DatePipe, DecimalPipe, FormsModule],
+  imports: [RouterLink, DatePipe, DecimalPipe, FormsModule, TerminalEmpleado],
   templateUrl: './perfil.html',
   styleUrl: './perfil.css'
 })
@@ -87,7 +88,7 @@ export class Perfil implements OnInit {
   mensajeError = signal<string | null>(null);
 
   // Navegación por Pestañas (estilo Cinemark)
-  tabActivo = signal<'ENTRADAS' | 'PELICULAS' | 'CUPONES' | 'DATOS'>('ENTRADAS');
+  tabActivo = signal<'ENTRADAS' | 'PELICULAS' | 'CUPONES' | 'DATOS' | 'TERMINAL'>('ENTRADAS');
 
   // RF-32: Historial Visual Mis Películas
   misPeliculas = signal<PeliculaHistorial[]>([]);
@@ -276,7 +277,11 @@ export class Perfil implements OnInit {
         this.ordenes.set([]);
         this.misPeliculas.set([]);
         this.cupones.set([]);
-        this.tabActivo.set('DATOS');
+        if (usuarioData?.rol === 'EMPLEADO') {
+          this.tabActivo.set('TERMINAL');
+        } else {
+          this.tabActivo.set('DATOS');
+        }
       }
     } catch (err: any) {
       console.error(err);
@@ -325,7 +330,7 @@ export class Perfil implements OnInit {
     }, 2500);
   }
 
-  setTab(tab: 'ENTRADAS' | 'PELICULAS' | 'CUPONES' | 'DATOS'): void {
+  setTab(tab: 'ENTRADAS' | 'PELICULAS' | 'CUPONES' | 'DATOS' | 'TERMINAL'): void {
     this.tabActivo.set(tab);
     this.mensajeDatosExito.set(null);
     this.mensajeDatosError.set(null);

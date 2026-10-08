@@ -1,16 +1,18 @@
-<div class="terminal-contenedor">
+<div class="terminal-contenedor" [class.embed]="modoEmbed">
 
-  <!-- CABECERA DE LA TERMINAL -->
-  <header class="terminal-header">
-    <div class="header-info">
-      <span class="badge-rol">{{ authService.rol() || 'OPERADOR' }}</span>
-      <h1 class="titulo-terminal">TERMINAL DE CONTROL QR</h1>
-      <p class="subtitulo-operador">
-        Operador: {{ authService.usuario()?.user_metadata?.['nombre_completo'] || authService.usuario()?.email }}
-      </p>
-    </div>
-    <a routerLink="/" class="btn-salir-terminal">‹ Salir</a>
-  </header>
+  <!-- CABECERA DE LA TERMINAL (solo en vista individual /empleado) -->
+  @if (!modoEmbed) {
+    <header class="terminal-header">
+      <div class="header-info">
+        <span class="badge-rol">{{ authService.rol() || 'OPERADOR' }}</span>
+        <h1 class="titulo-terminal">TERMINAL DE CONTROL QR</h1>
+        <p class="subtitulo-operador">
+          Operador: {{ authService.usuario()?.user_metadata?.['nombre_completo'] || authService.usuario()?.email }}
+        </p>
+      </div>
+      <a routerLink="/" class="btn-salir-terminal">‹ Salir</a>
+    </header>
+  }
 
   <!-- SECCIÓN DE ENTRADA: CÁMARA Y TIPO MANUAL -->
   @if (!empleadoService.ordenActual()) {

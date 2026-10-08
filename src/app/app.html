@@ -1,15 +1,21 @@
 <!-- HEADER GLOBAL DEL CINE (ESTILO CINEMARK FULL NEGRO) -->
 @if (mostrarHeader()) {
   <header class="navbar">
-    <div class="logo" routerLink="/">
+    <div class="logo" [routerLink]="authService.rol() === 'EMPLEADO' ? '/perfil' : (authService.rol() === 'ADMIN' ? '/admin' : '/')">
       <img src="logo.png" alt="CineFlow Logo" class="logo-img">
       <span class="nombre-cine">CINE<span class="highlight">FLOW</span></span>
     </div>
 
     <nav class="nav-links">
-      <a routerLink="/" routerLinkActive="activo" [routerLinkActiveOptions]="{exact: true}" class="nav-item">CARTELERA</a>
-      <a routerLink="/candy" routerLinkActive="activo" class="nav-item">CANDY BAR</a>
-      <a [routerLink]="authService.estaAutenticado() ? '/recompensas' : '/login'" routerLinkActive="activo" class="nav-item">PUNTOS</a>
+      @if (authService.rol() === 'EMPLEADO') {
+        <a routerLink="/perfil" routerLinkActive="activo" class="nav-item">TERMINAL DE CONTROL</a>
+      } @else if (authService.rol() === 'ADMIN') {
+        <a routerLink="/admin" routerLinkActive="activo" class="nav-item">ADMINISTRACIÓN</a>
+      } @else {
+        <a routerLink="/" routerLinkActive="activo" [routerLinkActiveOptions]="{exact: true}" class="nav-item">CARTELERA</a>
+        <a routerLink="/candy" routerLinkActive="activo" class="nav-item">CANDY BAR</a>
+        <a [routerLink]="authService.estaAutenticado() ? '/recompensas' : '/login'" routerLinkActive="activo" class="nav-item">PUNTOS</a>
+      }
     </nav>
 
     <div class="user-actions">
