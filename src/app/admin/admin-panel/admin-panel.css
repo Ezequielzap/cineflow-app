@@ -27,7 +27,7 @@
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 1.5px;
-  color: #38bdf8;
+  color: #e50914;
   margin-bottom: 6px;
 }
 
@@ -109,8 +109,8 @@
 }
 
 .admin-tab-btn.activo {
-  color: #38bdf8;
-  border-bottom-color: #38bdf8;
+  color: #e50914;
+  border-bottom-color: #e50914;
 }
 
 /* Alertas */
@@ -169,7 +169,7 @@
 }
 
 .btn-primary-action {
-  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  background: linear-gradient(135deg, #e50914 0%, #b80710 100%);
   color: #ffffff;
   border: none;
   font-size: 0.85rem;
@@ -178,11 +178,12 @@
   padding: 10px 20px;
   border-radius: 6px;
   cursor: pointer;
-  transition: opacity 0.2s;
+  transition: opacity 0.2s, box-shadow 0.2s;
 }
 
 .btn-primary-action:hover {
-  opacity: 0.9;
+  opacity: 0.95;
+  box-shadow: 0 4px 14px rgba(229, 9, 20, 0.4);
 }
 
 /* Tablas */
@@ -275,8 +276,9 @@
   display: inline-block;
   font-size: 0.72rem;
   font-weight: 700;
-  color: #38bdf8;
-  background-color: rgba(56, 189, 248, 0.1);
+  color: #f87171;
+  background-color: rgba(229, 9, 20, 0.12);
+  border: 1px solid rgba(229, 9, 20, 0.25);
   padding: 2px 6px;
   border-radius: 4px;
   width: fit-content;
@@ -393,9 +395,10 @@
 }
 
 .cupon-code-cell {
-  color: #38bdf8;
+  color: #ef4444;
   font-family: monospace;
   font-size: 0.95rem;
+  font-weight: 700;
 }
 
 .descuento-pill {
@@ -589,7 +592,8 @@
 }
 
 .form-input:focus {
-  border-color: #0284c7;
+  border-color: #e50914;
+  box-shadow: 0 0 0 3px rgba(229, 9, 20, 0.15);
 }
 
 .uppercase-input {
@@ -761,7 +765,7 @@
 .badge-rol-datos {
   display: inline-block;
   background-color: #222226;
-  color: #38bdf8;
+  color: #e50914;
   font-size: 0.78rem;
   font-weight: 800;
   padding: 0.4rem 0.9rem;
