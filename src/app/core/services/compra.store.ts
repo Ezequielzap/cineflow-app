@@ -51,7 +51,10 @@ export class CompraStore {
 
   readonly subtotalEntradas = computed(() => {
     const f = this.funcion();
-    const base = f ? Number(f.precio_base) : 0;
+    const p = this.pelicula();
+    const base = (p?.en_preventa && p?.precio_preventa != null && Number(p.precio_preventa) > 0)
+      ? Number(p.precio_preventa)
+      : (f ? Number(f.precio_base) : 0);
     return this.butacas().reduce((acum, b) => acum + base + b.precioAdicional, 0);
   });
 

@@ -27,6 +27,11 @@ export class App {
         if (url === '/' || url.startsWith('/?')) {
           this.compraStore.limpiarCarrito();
         }
+        if (typeof window !== 'undefined') {
+          window.scrollTo(0, 0);
+          document.documentElement.scrollTop = 0;
+          document.body.scrollTop = 0;
+        }
       }),
       map(event => event.urlAfterRedirects || event.url)
     ),

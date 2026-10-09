@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { Router } from '@angular/router';
 import { CandyService } from '../../core/services/candy';
 import { CompraStore } from '../../core/services/compra.store';
@@ -8,10 +8,14 @@ import { CompraStore } from '../../core/services/compra.store';
   templateUrl: './candy-bar.html',
   styleUrl: './candy-bar.css',
 })
-export class CandyBar {
+export class CandyBar implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   readonly candyService = inject(CandyService);
   readonly compraStore = inject(CompraStore);
+
+  private focusHandler = () => {
+    this.candyService.cargarProductos();
+  };
 
   // Filtro de categorías del Candy
   readonly categoriaActiva = signal<'TODOS' | 'COMBOS' | 'POCHOCLOS' | 'BEBIDAS'>('TODOS');
@@ -41,8 +45,20 @@ export class CandyBar {
   });
 
   constructor() {
-    // Cargamos los productos desde Supabase
     this.candyService.cargarProductos();
+  }
+
+  ngOnInit(): void {
+    this.candyService.cargarProductos();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', this.focusHandler);
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('focus', this.focusHandler);
+    }
   }
 
   // Filtrado por categoría

@@ -1,4 +1,4 @@
-import { Component, computed, signal, inject, OnInit } from '@angular/core';
+import { Component, computed, signal, inject, OnInit, OnDestroy } from '@angular/core';
 import { PeliculaStore } from '../../pelicula.store';
 import { PeliculaCard } from '../pelicula-card/pelicula-card';
 import { Router } from '@angular/router';
@@ -12,11 +12,15 @@ import { CompraStore } from '../../core/services/compra.store';
   styleUrl: './cartelera.css',
   templateUrl: './cartelera.html',
 })
-export class Cartelera implements OnInit {
+export class Cartelera implements OnInit, OnDestroy {
   protected readonly store = inject(PeliculaStore);
   private readonly router = inject(Router);
   readonly authService = inject(AuthService);
   private readonly compraStore = inject(CompraStore);
+
+  private focusHandler = () => {
+    this.store.load();
+  };
 
   constructor() {
     this.compraStore.limpiarCarrito();
@@ -24,6 +28,10 @@ export class Cartelera implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.compraStore.limpiarCarrito();
+    this.store.load();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', this.focusHandler);
+    }
     const rol = await this.authService.obtenerRol();
     if (rol === 'EMPLEADO') {
       this.router.navigate(['/perfil']);
@@ -32,6 +40,12 @@ export class Cartelera implements OnInit {
     if (rol === 'ADMIN') {
       this.router.navigate(['/admin']);
       return;
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('focus', this.focusHandler);
     }
   }
 

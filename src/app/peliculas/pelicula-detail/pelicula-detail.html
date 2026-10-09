@@ -11,9 +11,6 @@
 
         <div class="poster-wrapper">
           <img [src]="p.imagen_url" [alt]="p.titulo" class="poster-img" />
-          @if (p.en_preventa) {
-            <span class="badge-preventa">PREVENTA</span>
-          }
         </div>
 
         <!-- Ficha técnica rápida -->
@@ -114,7 +111,7 @@
                   <span class="separador">•</span>
                   <span class="resumen-txt">{{ sel.fecha_hora_inicio | date:'HH:mm' }} hs</span>
                   <span class="separador">•</span>
-                  <span class="resumen-precio">${{ sel.precio_base | number:'1.0-0' }}</span>
+                  <span class="resumen-precio">${{ (pelicula()?.en_preventa && pelicula()?.precio_preventa ? pelicula()?.precio_preventa : sel.precio_base) | number:'1.0-0' }}</span>
                 </div>
                 <button class="btn-continuar" (click)="irASeleccionButacas()">
                   SELECCIONAR BUTACAS

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
 import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -25,7 +25,7 @@ export interface PerfilAdminData {
   templateUrl: './admin-panel.html',
   styleUrl: './admin-panel.css'
 })
-export class AdminPanel implements OnInit {
+export class AdminPanel implements OnInit, OnDestroy {
   readonly adminService = inject(AdminService);
   readonly authService = inject(AuthService);
   private readonly supabase = inject(SupabaseService);
@@ -45,20 +45,20 @@ export class AdminPanel implements OnInit {
   formSinopsis = signal<string>('');
   formDuracion = signal<number>(120);
   formImagenUrl = signal<string>('');
-  formGeneros = signal<string>('Acción, Aventura');
-  formClasificacion = signal<string>('+13');
-  formFormatos = signal<string>('2D, 3D');
-  formIdiomas = signal<string>('Castellano, Subtitulado');
-  formFechaEstreno = signal<string>('2026-10-15');
+  formGeneros = signal<string>('');
+  formClasificacion = signal<string>('ATP');
+  formFormato = signal<string>('2D');
+  formIdioma = signal<string>('CASTELLANO');
+  formFechaEstreno = signal<string>('');
   formEnPreventa = signal<boolean>(false);
-  formPrecioPreventa = signal<number>(5500);
+  formPrecioPreventa = signal<number | null>(null);
 
   // Formulario Función
   formFuncionPeliculaId = signal<string>('');
   formFuncionSalaId = signal<string>('');
   formFuncionFechaHora = signal<string>('');
   formFuncionFormato = signal<string>('2D');
-  formFuncionIdioma = signal<string>('Castellano');
+  formFuncionIdioma = signal<string>('CASTELLANO');
   formFuncionPrecio = signal<number>(5000);
 
   // Formulario Candy
@@ -156,6 +156,14 @@ export class AdminPanel implements OnInit {
     return null;
   }
 
+  private focusListener = () => {
+    this.cargarDatosGenerales();
+    if (this.tabActivo() === 'METRICAS') {
+      this.adminService.cargarMetricas();
+      this.adminService.cargarLogsAuditoria();
+    }
+  };
+
   async ngOnInit(): Promise<void> {
     await Promise.all([
       this.cargarDatosGenerales(),
@@ -163,6 +171,15 @@ export class AdminPanel implements OnInit {
       this.adminService.cargarLogsAuditoria(),
       this.cargarDatosPerfilAdmin()
     ]);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', this.focusListener);
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('focus', this.focusListener);
+    }
   }
 
   setTab(tab: 'METRICAS' | 'PELICULAS' | 'FUNCIONES' | 'CANDY' | 'CUPONES' | 'DATOS'): void {
@@ -175,6 +192,15 @@ export class AdminPanel implements OnInit {
     if (tab === 'METRICAS') {
       this.adminService.cargarMetricas();
       this.adminService.cargarLogsAuditoria();
+    } else if (tab === 'PELICULAS') {
+      this.adminService.cargarPeliculas();
+    } else if (tab === 'FUNCIONES') {
+      this.adminService.cargarSalas();
+      this.adminService.cargarFunciones();
+    } else if (tab === 'CANDY') {
+      this.adminService.cargarProductosCandy();
+    } else if (tab === 'CUPONES') {
+      this.adminService.cargarCupones();
     } else if (tab === 'DATOS') {
       this.cargarDatosPerfilAdmin();
     }
@@ -310,15 +336,15 @@ export class AdminPanel implements OnInit {
     this.formPeliculaId.set(null);
     this.formTitulo.set('');
     this.formSinopsis.set('');
-    this.formDuracion.set(120);
+    this.formDuracion.set(null as any);
     this.formImagenUrl.set('');
-    this.formGeneros.set('Acción, Aventura');
-    this.formClasificacion.set('+13');
-    this.formFormatos.set('2D, 3D');
-    this.formIdiomas.set('Castellano, Subtitulado');
-    this.formFechaEstreno.set(this.isoToDdmmyyyy(new Date().toISOString().split('T')[0]));
+    this.formGeneros.set('');
+    this.formClasificacion.set('ATP');
+    this.formFormato.set('2D');
+    this.formIdioma.set('CASTELLANO');
+    this.formFechaEstreno.set('');
     this.formEnPreventa.set(false);
-    this.formPrecioPreventa.set(5500);
+    this.formPrecioPreventa.set(null);
     this.modalPeliculaAbierto.set(true);
   }
 
@@ -330,9 +356,11 @@ export class AdminPanel implements OnInit {
     this.formDuracion.set(p.duracion_minutos || 120);
     this.formImagenUrl.set(p.imagen_url || '');
     this.formGeneros.set(Array.isArray(p.generos) ? p.generos.join(', ') : (p.generos || ''));
-    this.formClasificacion.set(p.clasificacion || '+13');
-    this.formFormatos.set(Array.isArray(p.formato) ? p.formato.join(', ') : (p.formato || '2D'));
-    this.formIdiomas.set(Array.isArray(p.idioma) ? p.idioma.join(', ') : (p.idioma || 'Castellano'));
+    this.formClasificacion.set(p.clasificacion || 'ATP');
+    const formatoStr = Array.isArray(p.formato) ? (p.formato[0] || '2D') : (p.formato || '2D');
+    this.formFormato.set(formatoStr);
+    const idiomaStr = Array.isArray(p.idioma) ? (p.idioma[0] || 'CASTELLANO') : (p.idioma || 'CASTELLANO');
+    this.formIdioma.set(String(idiomaStr).toUpperCase());
     this.formFechaEstreno.set(this.isoToDdmmyyyy(p.fecha_estreno));
     this.formEnPreventa.set(Boolean(p.en_preventa));
     this.formPrecioPreventa.set(p.precio_preventa || 5500);
@@ -345,9 +373,11 @@ export class AdminPanel implements OnInit {
       return;
     }
 
-    const generosArray = this.formGeneros().split(',').map(g => g.trim()).filter(Boolean);
-    const formatoVal = this.formFormatos().trim() || '2D';
-    const idiomaVal = this.formIdiomas().trim() || 'Castellano';
+    const generosArray = this.formGeneros()
+      ? this.formGeneros().split(',').map(g => g.trim()).filter(Boolean)
+      : [];
+    const formatoVal = this.formFormato() || '2D';
+    const idiomaVal = (this.formIdioma() || 'CASTELLANO').toUpperCase();
     const fechaEstrenoIso = this.ddmmyyyyToIso(this.formFechaEstreno()) || new Date().toISOString().split('T')[0];
 
     const payload: any = {
@@ -400,7 +430,7 @@ export class AdminPanel implements OnInit {
     this.formFuncionSalaId.set(primeraSala);
     this.formFuncionFechaHora.set(localIso);
     this.formFuncionFormato.set('2D');
-    this.formFuncionIdioma.set('Castellano');
+    this.formFuncionIdioma.set('CASTELLANO');
     this.formFuncionPrecio.set(5000);
     this.modalFuncionAbierto.set(true);
   }
@@ -411,12 +441,18 @@ export class AdminPanel implements OnInit {
       return;
     }
 
+    const peli = this.adminService.peliculas().find(p => p.id === this.formFuncionPeliculaId());
+    const duracionMin = peli?.duracion_minutos && peli.duracion_minutos > 0 ? peli.duracion_minutos : 120;
+    const inicioDate = new Date(this.formFuncionFechaHora());
+    const finDate = new Date(inicioDate.getTime() + duracionMin * 60000);
+
     const exito = await this.adminService.crearFuncion({
       pelicula_id: this.formFuncionPeliculaId(),
       sala_id: this.formFuncionSalaId(),
-      fecha_hora_inicio: new Date(this.formFuncionFechaHora()).toISOString(),
+      fecha_hora_inicio: inicioDate.toISOString(),
+      fecha_hora_fin: finDate.toISOString(),
       formato: this.formFuncionFormato(),
-      idioma: this.formFuncionIdioma(),
+      idioma: (this.formFuncionIdioma() || 'CASTELLANO').toUpperCase(),
       precio_base: Number(this.formFuncionPrecio())
     });
 

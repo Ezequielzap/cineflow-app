@@ -408,7 +408,7 @@
 
       <!-- Bitácora Inmutable de Auditoría -->
       <div class="auditoria-panel">
-        <h3 class="panel-sub">Bitácora Inmutable de Auditoría (logs_auditoria)</h3>
+        <h3 class="panel-sub">Bitácora Inmutable de Auditoría</h3>
         <p class="panel-desc">Registro seguro e inalterable de validaciones, creaciones y cambios de estado.</p>
         <div class="table-responsive">
           <table class="admin-table mini-table">
@@ -616,7 +616,6 @@
               <select class="form-input" [ngModel]="formClasificacion()" (ngModelChange)="formClasificacion.set($event)" name="clasif">
                 <option value="ATP">ATP</option>
                 <option value="+13">+13</option>
-                <option value="+16">+16</option>
                 <option value="+18">+18</option>
               </select>
             </div>
@@ -646,17 +645,25 @@
           </div>
 
           <div class="form-row">
-            <div class="form-group">
+            <div class="form-group flex-2">
               <label class="form-label">Géneros (separados por coma)</label>
-              <input type="text" class="form-input" [ngModel]="formGeneros()" (ngModelChange)="formGeneros.set($event)" name="generos" placeholder="Acción, Aventura" />
+              <input type="text" class="form-input" [ngModel]="formGeneros()" (ngModelChange)="formGeneros.set($event)" name="generos" placeholder="Acción, Aventura, Drama" />
             </div>
             <div class="form-group">
-              <label class="form-label">Formatos (separados por coma)</label>
-              <input type="text" class="form-input" [ngModel]="formFormatos()" (ngModelChange)="formFormatos.set($event)" name="formatos" placeholder="2D, 3D, IMAX" />
+              <label class="form-label">Formato</label>
+              <select class="form-input" [ngModel]="formFormato()" (ngModelChange)="formFormato.set($event)" name="formato">
+                <option value="2D">2D</option>
+                <option value="3D">3D</option>
+                <option value="4D">4D</option>
+                <option value="5D">5D</option>
+              </select>
             </div>
             <div class="form-group">
-              <label class="form-label">Idiomas (separados por coma)</label>
-              <input type="text" class="form-input" [ngModel]="formIdiomas()" (ngModelChange)="formIdiomas.set($event)" name="idiomas" placeholder="Castellano, Subtitulado" />
+              <label class="form-label">Idioma</label>
+              <select class="form-input" [ngModel]="formIdioma()" (ngModelChange)="formIdioma.set($event)" name="idioma">
+                <option value="CASTELLANO">Castellano</option>
+                <option value="SUBTITULADA">Subtitulada</option>
+              </select>
             </div>
           </div>
 
@@ -727,15 +734,15 @@
               <select class="form-input" [ngModel]="formFuncionFormato()" (ngModelChange)="formFuncionFormato.set($event)" name="formato">
                 <option value="2D">2D</option>
                 <option value="3D">3D</option>
-                <option value="IMAX">IMAX</option>
+                <option value="4D">4D</option>
+                <option value="5D">5D</option>
               </select>
             </div>
             <div class="form-group">
               <label class="form-label">Idioma</label>
               <select class="form-input" [ngModel]="formFuncionIdioma()" (ngModelChange)="formFuncionIdioma.set($event)" name="idioma">
-                <option value="Castellano">Castellano</option>
-                <option value="Subtitulado">Subtitulado</option>
-                <option value="Original">Original</option>
+                <option value="CASTELLANO">Castellano</option>
+                <option value="SUBTITULADA">Subtitulada</option>
               </select>
             </div>
             <div class="form-group">

@@ -65,7 +65,7 @@
         class="tab-item" 
         [class.activo]="tabActivo() === 'ENTRADAS'"
         (click)="setTab('ENTRADAS')">
-        <span>Mis Entradas</span>
+        <span>Mis Compras</span>
         @if (ordenes().length > 0) {
           <span class="tab-badge">{{ ordenes().length }}</span>
         }
@@ -102,57 +102,67 @@
       </button>
     </nav>
 
-    <!-- ================= PESTAÑA 1: MIS ENTRADAS ================= -->
+    <!-- ================= PESTAÑA 1: MIS COMPRAS ================= -->
     @if (tabActivo() === 'ENTRADAS') {
       <section class="seccion-entradas">
         <div class="entradas-header">
-          <h2>Mis Entradas Compradas</h2>
+          <h2>Mis Compras</h2>
           <span class="total-compras">{{ ordenes().length }} compras registradas</span>
         </div>
 
         @if (ordenes().length === 0) {
           <div class="empty-state">
-            <p>Todavía no tenés entradas compradas.</p>
+            <p>Todavía no tenés compras registradas.</p>
             <a routerLink="/" class="btn-ir-cartelera">Explorar Cartelera</a>
           </div>
         } @else {
           <div class="entradas-grid">
             @for (orden of ordenes(); track orden.id) {
-              <article class="ticket-card" [class.cancelada]="orden.estado === 'CANCELADA'">
+              <article class="ticket-card" [class.cancelada]="orden.estado === 'CANCELADA'" [class.ticket-canjeada]="orden.canjeadaCompleta">
                 
                 <div class="ticket-top">
-                  @if (orden.imagen_url) {
+                  @if (!orden.esSoloCandy && orden.imagen_url) {
                     <img [src]="orden.imagen_url" [alt]="orden.pelicula_titulo" class="ticket-poster" />
                   }
                   
                   <div class="ticket-info-principal">
                     <div class="ticket-titulo-row">
                       <h3 class="ticket-pelicula">{{ orden.pelicula_titulo }}</h3>
-                      <span class="badge-estado" [class]="'estado-' + orden.estado.toLowerCase()">
-                        {{ orden.estado }}
-                      </span>
-                    </div>
-
-                    <div class="ticket-meta">
-                      <span class="ticket-chip-formato">{{ orden.funcion_horario }}</span>
-                      @if (orden.sala_nombre) {
-                        <span class="ticket-chip-sala">{{ orden.sala_nombre }}</span>
+                      @if (orden.estado === 'CANCELADA') {
+                        <span class="badge-estado estado-cancelada">CANCELADA</span>
+                      } @else if (orden.canjeadaCompleta) {
+                        <span class="badge-estado estado-utilizada">{{ orden.esSoloCandy ? 'RETIRADO' : 'UTILIZADA' }}</span>
+                      } @else {
+                        <span class="badge-estado estado-disponible">{{ orden.esSoloCandy ? 'DISPONIBLE PARA RETIRO' : 'DISPONIBLE PARA INGRESAR' }}</span>
                       }
                     </div>
 
-                    @if (orden.fecha_hora_inicio) {
+                    <div class="ticket-meta">
+                      @if (orden.esSoloCandy) {
+                        <span class="ticket-chip-formato">CONFITERÍA</span>
+                      } @else {
+                        @if (orden.funcion_horario) {
+                          <span class="ticket-chip-formato">{{ orden.funcion_horario }}</span>
+                        }
+                        @if (orden.sala_nombre) {
+                          <span class="ticket-chip-sala">{{ orden.sala_nombre }}</span>
+                        }
+                      }
+                    </div>
+
+                    @if (!orden.esSoloCandy && orden.fecha_hora_inicio) {
                       <p class="ticket-horario-funcion">
                         {{ orden.fecha_hora_inicio | date:'EEEE d/MM • HH:mm' }} hs
                       </p>
                     }
 
-                    @if (orden.butacas_texto) {
+                    @if (!orden.esSoloCandy && orden.butacas_texto) {
                       <p class="ticket-butacas">Butacas: <strong>{{ orden.butacas_texto }}</strong></p>
                     }
 
                     @if (orden.candy_items_texto) {
                       <div class="ticket-candy-box">
-                        <span class="candy-mini-tag">Candy Bar:</span>
+                        <span class="candy-mini-tag">{{ orden.esSoloCandy ? 'Productos:' : 'Candy Bar:' }}</span>
                         <span class="candy-mini-txt">{{ orden.candy_items_texto }}</span>
                       </div>
                     }
@@ -165,13 +175,19 @@
 
                 <div class="ticket-body">
                   <div class="validaciones-status">
-                    <span class="status-chip" [class.validado]="orden.entrada_validada">
-                      {{ orden.entrada_validada ? 'Ingreso a Sala Validado' : 'Entrada a Sala Pendiente' }}
-                    </span>
-                    @if (orden.candy_items_texto) {
+                    @if (orden.esSoloCandy) {
                       <span class="status-chip" [class.validado]="orden.candy_entregado">
-                        {{ orden.candy_entregado ? 'Candy Bar Entregado' : 'Retiro Candy Bar Pendiente' }}
+                        {{ orden.candy_entregado ? 'Candy Bar Entregado' : 'Retiro en Candy Bar Pendiente' }}
                       </span>
+                    } @else {
+                      <span class="status-chip" [class.validado]="orden.entrada_validada">
+                        {{ orden.entrada_validada ? 'Ingreso a Sala Validado' : 'Entrada a Sala Pendiente' }}
+                      </span>
+                      @if (orden.candy_items_texto) {
+                        <span class="status-chip" [class.validado]="orden.candy_entregado">
+                          {{ orden.candy_entregado ? 'Candy Bar Entregado' : 'Retiro Candy Bar Pendiente' }}
+                        </span>
+                      }
                     }
                   </div>
 
@@ -184,33 +200,39 @@
                 <!-- Acciones del ticket -->
                 <div class="ticket-footer">
                   @if (orden.estado === 'PAGADA') {
-                    <button 
-                      type="button" 
-                      class="btn-ver-qr" 
-                      (click)="abrirModalQr(orden)">
-                      Ver Código QR
-                    </button>
-
-                    <button 
-                      type="button" 
-                      class="btn-descargar-ticket-pdf" 
-                      [disabled]="descargandoTicketPdfId() === orden.id"
-                      (click)="descargarTicketPdf(orden)">
-                      {{ descargandoTicketPdfId() === orden.id ? 'Descargando...' : 'Descargar PDF' }}
-                    </button>
-
-                    @if (orden.puedeCancelar) {
+                    @if (orden.canjeadaCompleta) {
+                      <span class="aviso-canjeada">
+                        {{ orden.esSoloCandy ? 'Pedido retirado en Candy Bar • Código QR desactivado' : 'Entrada validada en sala • Código QR desactivado' }}
+                      </span>
+                    } @else {
                       <button 
                         type="button" 
-                        (click)="iniciarCancelacion(orden)" 
-                        class="btn-cancelar">
-                        Cancelar Entrada
+                        class="btn-ver-qr" 
+                        (click)="abrirModalQr(orden)">
+                        Ver Código QR
                       </button>
-                    } @else {
-                      <span class="aviso-no-cancelable">{{ orden.motivoNoCancelable }}</span>
+
+                      <button 
+                        type="button" 
+                        class="btn-descargar-ticket-pdf" 
+                        [disabled]="descargandoTicketPdfId() === orden.id"
+                        (click)="descargarTicketPdf(orden)">
+                        {{ descargandoTicketPdfId() === orden.id ? 'Descargando...' : 'Descargar PDF' }}
+                      </button>
+
+                      @if (orden.puedeCancelar) {
+                        <button 
+                          type="button" 
+                          (click)="iniciarCancelacion(orden)" 
+                          class="btn-cancelar">
+                          Cancelar Entrada
+                        </button>
+                      } @else {
+                        <span class="aviso-no-cancelable">{{ orden.motivoNoCancelable }}</span>
+                      }
                     }
                   } @else if (orden.estado === 'CANCELADA') {
-                    <span class="aviso-cancelada">Cancelada • Saldo reintegrado a tu billetera</span>
+                    <span class="aviso-cancelada">Cancelada • Saldo acreditado en tu billetera</span>
                   }
                 </div>
 
@@ -682,6 +704,17 @@
       <div class="modal-dialog modal-cancelar" (click)="$event.stopPropagation()">
         
         <h2 class="modal-cancelar-titulo">¿Confirmar Cancelación?</h2>
+
+        @if (modalCancelarError()) {
+          <div class="alert-box alert-error modal-cancelar-error">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
+            </svg>
+            <span>{{ modalCancelarError() }}</span>
+          </div>
+        }
         
         <p class="modal-cancelar-texto">
           Estás por cancelar tus entradas para <strong>{{ ordenACancelar()?.pelicula_titulo }}</strong>.
@@ -701,20 +734,29 @@
         </div>
 
         <div class="modal-cancelar-acciones">
-          <button 
-            type="button" 
-            class="btn-modal-cancelar-confirmar" 
-            [disabled]="procesandoCancelacion()"
-            (click)="confirmarCancelacion()">
-            {{ procesandoCancelacion() ? 'Procesando reintegro...' : 'Sí, Cancelar Entrada' }}
-          </button>
-          <button 
-            type="button" 
-            class="btn-modal-cancelar-volver" 
-            [disabled]="procesandoCancelacion()"
-            (click)="cerrarModalCancelar()">
-            Volver
-          </button>
+          @if (!modalCancelarError()) {
+            <button 
+              type="button" 
+              class="btn-modal-cancelar-confirmar" 
+              [disabled]="procesandoCancelacion()"
+              (click)="confirmarCancelacion()">
+              {{ procesandoCancelacion() ? 'Procesando reintegro...' : 'Sí, Cancelar Entrada' }}
+            </button>
+            <button 
+              type="button" 
+              class="btn-modal-cancelar-volver" 
+              [disabled]="procesandoCancelacion()"
+              (click)="cerrarModalCancelar()">
+              Volver
+            </button>
+          } @else {
+            <button 
+              type="button" 
+              class="btn-modal-cancelar-volver btn-modal-cerrar-error" 
+              (click)="cerrarModalCancelar()">
+              Cerrar
+            </button>
+          }
         </div>
 
       </div>

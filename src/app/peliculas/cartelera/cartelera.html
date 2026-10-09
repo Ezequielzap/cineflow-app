@@ -77,7 +77,6 @@
           <article class="proximo-card" (click)="onPeliculaSeleccionada(p)">
             <div class="proximo-poster-box">
               <img [src]="p.imagen_url" [alt]="p.titulo" class="proximo-poster" />
-              <span class="badge-proximo badge-preventa-activa">PREVENTA ACTIVA</span>
             </div>
 
             <div class="proximo-info">
@@ -95,15 +94,6 @@
                 @for (g of p.generos; track g) {
                   <span class="tag-chip tag-genero">{{ g }}</span>
                 }
-              </div>
-
-              <div class="proximo-acciones">
-                <button 
-                  type="button" 
-                  class="btn-proximo btn-comprar-preventa" 
-                  (click)="onPeliculaSeleccionada(p)">
-                  Comprar Preventa
-                </button>
               </div>
             </div>
           </article>

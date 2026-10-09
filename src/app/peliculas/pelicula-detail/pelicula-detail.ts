@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, OnInit, OnDestroy } from '@angular/core';
 import { RouterLink, Router } from '@angular/router';
 import { PeliculaStore } from '../../pelicula.store';
 import { FuncionService } from '../../core/services/funcion';
@@ -28,7 +28,7 @@ export interface GrupoExperiencia {
   templateUrl: './pelicula-detail.html',
   styleUrl: './pelicula-detail.css',
 })
-export class PeliculaDetail {
+export class PeliculaDetail implements OnInit, OnDestroy {
 
   peliculaId = input.required<string>();
 
@@ -136,11 +136,16 @@ export class PeliculaDetail {
       const clave = `${f.formato}__${f.idioma}`;
 
       if (!mapa.has(clave)) {
+        const peli = this.pelicula();
+        const precioEfectivo = (peli?.en_preventa && peli?.precio_preventa != null && Number(peli.precio_preventa) > 0)
+          ? Number(peli.precio_preventa)
+          : Number(f.precio_base);
+
         mapa.set(clave, {
           clave,
           formato: f.formato,
           idioma: f.idioma,
-          precioBase: Number(f.precio_base),
+          precioBase: precioEfectivo,
           funciones: []
         });
       }
@@ -161,6 +166,26 @@ export class PeliculaDetail {
 
     return grupos;
   });
+
+  private focusHandler = () => {
+    const id = this.peliculaId();
+    if (id) {
+      this.funcionService.cargarPorPelicula(id);
+      this.cargarResenas(id);
+    }
+  };
+
+  ngOnInit(): void {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', this.focusHandler);
+    }
+  }
+
+  ngOnDestroy(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('focus', this.focusHandler);
+    }
+  }
 
   constructor() {
     effect(async () => {

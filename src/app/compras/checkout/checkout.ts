@@ -375,12 +375,16 @@ export class Checkout {
         }
 
         const itemsEntrada = this.butacas().map(b => {
+          const p = this.pelicula();
+          const basePrecio = (p?.en_preventa && p?.precio_preventa != null && Number(p.precio_preventa) > 0)
+            ? Number(p.precio_preventa)
+            : Number(this.funcion()!.precio_base);
           const butacaUuid = b.id || mapIds.get(b.codigo);
           return {
             orden_id: ordenCreada.id,
             funcion_id: this.funcion()!.id,
             butaca_id: butacaUuid,
-            precio_unitario: Number(this.funcion()!.precio_base) + (b.precioAdicional || 0)
+            precio_unitario: basePrecio + (b.precioAdicional || 0)
           };
         }).filter(item => !!item.butaca_id);
 

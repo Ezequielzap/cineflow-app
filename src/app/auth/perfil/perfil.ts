@@ -62,6 +62,8 @@ export interface OrdenUsuario {
   motivoNoCancelable?: string;
   items_candy?: ItemCandyOrden[];
   candy_items_texto?: string;
+  esSoloCandy: boolean;
+  canjeadaCompleta: boolean;
 }
 
 @Component({
@@ -80,6 +82,12 @@ export class Perfil implements OnInit, OnDestroy {
   private readonly resenaService = inject(ResenaService);
 
   private canalRealtime: any = null;
+  private intervaloPoll: any = null;
+  private focusHandler = () => {
+    if (!this.perfil() || this.perfil()?.rol === 'CLIENTE') {
+      this.refrescarOrdenesSilencioso();
+    }
+  };
 
   // Estados con Signals
   cargando = signal<boolean>(true);
@@ -129,12 +137,28 @@ export class Perfil implements OnInit, OnDestroy {
   modalCancelarAbierto = signal<boolean>(false);
   ordenACancelar = signal<OrdenUsuario | null>(null);
   procesandoCancelacion = signal<boolean>(false);
+  modalCancelarError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.cargarDatosPerfil();
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', this.focusHandler);
+      this.intervaloPoll = setInterval(() => {
+        if (!this.perfil() || this.perfil()?.rol === 'CLIENTE') {
+          this.refrescarOrdenesSilencioso();
+        }
+      }, 4000);
+    }
   }
 
   ngOnDestroy(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('focus', this.focusHandler);
+      if (this.intervaloPoll) {
+        clearInterval(this.intervaloPoll);
+        this.intervaloPoll = null;
+      }
+    }
     if (this.canalRealtime) {
       this.supabase.removeChannel(this.canalRealtime);
       this.canalRealtime = null;
@@ -195,88 +219,8 @@ export class Perfil implements OnInit, OnDestroy {
           .order('fecha_compra', { ascending: false });
 
         if (ordenesData) {
-          const mapeadas: OrdenUsuario[] = ordenesData.map((o: any) => {
-            const primerItem = o.items_entrada?.[0];
-            const func = primerItem?.funciones;
-            const fechaInicio = func?.fecha_hora_inicio;
-            const salaNombre = func?.salas?.nombre || 'Sala 1';
-            const poster = func?.peliculas?.imagen_url || o.imagen_url;
-
-            const evaluacion = this.evaluarCancelacion(o, fechaInicio);
-
-            const candyItems: ItemCandyOrden[] = (o.items_candy || []).map((ci: any) => ({
-              nombre: ci.productos_candy?.nombre || 'Producto Candy',
-              cantidad: ci.cantidad,
-              subtotal: ci.subtotal
-            }));
-            const candyTexto = candyItems.length > 0
-              ? candyItems.map(c => `${c.cantidad}x ${c.nombre}`).join(', ')
-              : '';
-
-            return {
-              id: o.id,
-              total: o.total,
-              descuento_aplicado: o.descuento_aplicado || 0,
-              credito_usado: o.credito_usado || 0,
-              estado: o.estado as 'PAGADA' | 'CANCELADA',
-              qr_code: o.qr_code,
-              codigo_manual: o.codigo_manual,
-              entrada_validada: o.entrada_validada,
-              candy_entregado: o.candy_entregado,
-              fecha_compra: o.fecha_compra,
-              pelicula_titulo: o.pelicula_titulo || func?.peliculas?.titulo || 'Película',
-              funcion_horario: o.funcion_horario || (func ? `${func.formato} ${func.idioma}` : ''),
-              butacas_texto: o.butacas_texto,
-              imagen_url: poster,
-              fecha_hora_inicio: fechaInicio,
-              sala_nombre: salaNombre,
-              puedeCancelar: evaluacion.puede,
-              motivoNoCancelable: evaluacion.motivo,
-              items_candy: candyItems,
-              candy_items_texto: candyTexto
-            };
-          });
-
-          this.ordenes.set(mapeadas);
-
-          // RF-32: Procesar galería de "Mis Películas" asistidas
-          const resenasUsuario = await this.resenaService.obtenerPorUsuario(user.id);
-          const { data: todasPeliculas } = await this.supabase.from('peliculas').select('id, titulo, imagen_url');
-
-          const peliculasMap = new Map<string, PeliculaHistorial>();
-          for (const o of ordenesData) {
-            if (o.estado !== 'PAGADA') continue;
-            const tit = (o.pelicula_titulo || '').trim();
-            if (!tit || tit.toLowerCase().includes('solo confitería') || tit.toLowerCase().includes('candy bar')) continue;
-
-            const func = o.items_entrada?.[0]?.funciones;
-            const peliDb = todasPeliculas?.find(p => p.titulo.toLowerCase() === tit.toLowerCase());
-            const peliId = func?.peliculas?.id || peliDb?.id;
-            const imgUrl = func?.peliculas?.imagen_url || peliDb?.imagen_url || o.imagen_url || 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500';
-            const fechaFunc = func?.fecha_hora_inicio || o.fecha_compra;
-            const formatoIdioma = o.funcion_horario || (func ? `${func.formato} ${func.idioma}` : '');
-            const clave = peliId || tit.toLowerCase();
-
-            if (!peliculasMap.has(clave)) {
-              const resenaExistente = peliId 
-                ? resenasUsuario.find(r => r.pelicula_id === peliId)
-                : null;
-
-              peliculasMap.set(clave, {
-                peliculaId: peliId,
-                peliculaTitulo: tit,
-                imagenUrl: imgUrl,
-                formatoIdioma: formatoIdioma,
-                fechaUltimaFuncion: fechaFunc,
-                cantidadEntradas: o.items_entrada?.length || 1,
-                resena: resenaExistente || null
-              });
-            } else {
-              const entry = peliculasMap.get(clave)!;
-              entry.cantidadEntradas += (o.items_entrada?.length || 1);
-            }
-          }
-          this.misPeliculas.set(Array.from(peliculasMap.values()));
+          this.ordenes.set(this.mapearOrdenes(ordenesData));
+          await this.actualizarMisPeliculas(ordenesData, user.id);
         }
 
         // 3. Cargar cupones activos del sistema
@@ -346,12 +290,16 @@ export class Perfil implements OnInit, OnDestroy {
     }, 2500);
   }
 
-  setTab(tab: 'ENTRADAS' | 'PELICULAS' | 'CUPONES' | 'DATOS' | 'TERMINAL'): void {
+  async setTab(tab: 'ENTRADAS' | 'PELICULAS' | 'CUPONES' | 'DATOS' | 'TERMINAL'): Promise<void> {
     this.tabActivo.set(tab);
     this.mensajeDatosExito.set(null);
     this.mensajeDatosError.set(null);
     this.mensajeResenaExito.set(null);
     this.mensajeResenaError.set(null);
+
+    if (tab === 'PELICULAS' || tab === 'ENTRADAS') {
+      await this.refrescarOrdenesSilencioso();
+    }
   }
 
   // Auto-formateo de Fecha de Nacimiento en formato DD/MM/AAAA (igual que Checkout)
@@ -395,6 +343,127 @@ export class Perfil implements OnInit, OnDestroy {
     return null;
   }
 
+  private mapearOrdenes(ordenesData: any[]): OrdenUsuario[] {
+    return ordenesData.map((o: any) => {
+      const primerItem = o.items_entrada?.[0];
+      const func = primerItem?.funciones;
+      const fechaInicio = func?.fecha_hora_inicio;
+      const salaNombre = func?.salas?.nombre || 'Sala 1';
+      const poster = func?.peliculas?.imagen_url || o.imagen_url;
+
+      const evaluacion = this.evaluarCancelacion(o, fechaInicio);
+
+      const candyItems: ItemCandyOrden[] = (o.items_candy || []).map((ci: any) => ({
+        nombre: ci.productos_candy?.nombre || 'Producto Candy',
+        cantidad: ci.cantidad,
+        subtotal: ci.subtotal
+      }));
+      const candyTexto = candyItems.length > 0
+        ? candyItems.map(c => `${c.cantidad}x ${c.nombre}`).join(', ')
+        : '';
+
+      const tieneEntradas = (o.items_entrada && o.items_entrada.length > 0) || 
+        (Boolean(o.butacas_texto) && !o.butacas_texto.toLowerCase().includes('confitería') && !o.butacas_texto.toLowerCase().includes('sin butacas') && !o.butacas_texto.toLowerCase().includes('premio'));
+      const esSoloCandy = !tieneEntradas || (Boolean(o.pelicula_titulo) && (o.pelicula_titulo.toLowerCase().includes('confitería') || o.pelicula_titulo.toLowerCase().includes('candy bar')));
+
+      const entradaValidada = Boolean(o.entrada_validada);
+      const candyEntregado = Boolean(o.candy_entregado);
+      const canjeadaCompleta = esSoloCandy
+        ? candyEntregado
+        : (candyItems.length > 0 ? (entradaValidada && candyEntregado) : entradaValidada);
+
+      return {
+        id: o.id,
+        total: o.total,
+        descuento_aplicado: o.descuento_aplicado || 0,
+        credito_usado: o.credito_usado || 0,
+        estado: o.estado as 'PAGADA' | 'CANCELADA',
+        qr_code: o.qr_code,
+        codigo_manual: o.codigo_manual,
+        entrada_validada: entradaValidada,
+        candy_entregado: candyEntregado,
+        fecha_compra: o.fecha_compra,
+        pelicula_titulo: esSoloCandy ? 'Candy Bar & Confitería' : (o.pelicula_titulo || func?.peliculas?.titulo || 'Película'),
+        funcion_horario: esSoloCandy ? '' : (o.funcion_horario || (func ? `${func.formato} ${func.idioma}` : '')),
+        butacas_texto: esSoloCandy ? '' : (o.butacas_texto || ''),
+        imagen_url: esSoloCandy ? undefined : (poster || o.imagen_url),
+        fecha_hora_inicio: esSoloCandy ? undefined : fechaInicio,
+        sala_nombre: esSoloCandy ? undefined : salaNombre,
+        puedeCancelar: evaluacion.puede,
+        motivoNoCancelable: evaluacion.motivo,
+        items_candy: candyItems,
+        candy_items_texto: candyTexto,
+        esSoloCandy,
+        canjeadaCompleta
+      };
+    });
+  }
+
+  async refrescarOrdenesSilencioso(): Promise<void> {
+    const user = this.authService.usuario();
+    if (!user) return;
+    try {
+      const { data: ordenesData } = await this.supabase
+        .from('ordenes_compra')
+        .select('*, items_entrada(id, butaca_id, precio_unitario, funciones(id, fecha_hora_inicio, formato, idioma, sala_id, salas(nombre), peliculas(id, titulo, imagen_url)), butacas(fila, columna, tipo)), items_candy(id, cantidad, subtotal, precio_unitario, productos_candy(nombre))')
+        .eq('usuario_id', user.id)
+        .order('fecha_compra', { ascending: false });
+
+      if (ordenesData) {
+        this.ordenes.set(this.mapearOrdenes(ordenesData));
+        await this.actualizarMisPeliculas(ordenesData, user.id);
+      }
+    } catch {
+      // Refresco silencioso
+    }
+  }
+
+  private async actualizarMisPeliculas(ordenesData: any[], userId: string): Promise<void> {
+    try {
+      const resenasUsuario = await this.resenaService.obtenerPorUsuario(userId);
+      const { data: todasPeliculas } = await this.supabase.from('peliculas').select('id, titulo, imagen_url');
+
+      const peliculasMap = new Map<string, PeliculaHistorial>();
+      for (const o of ordenesData) {
+        if (o.estado !== 'PAGADA') continue;
+        // Solo permitir reseñar películas a las que el cliente efectivamente asistió
+        if (!o.entrada_validada) continue;
+        const tit = (o.pelicula_titulo || '').trim();
+        if (!tit || tit.toLowerCase().includes('solo confitería') || tit.toLowerCase().includes('candy bar')) continue;
+
+        const func = o.items_entrada?.[0]?.funciones;
+        const peliDb = todasPeliculas?.find(p => p.titulo.toLowerCase() === tit.toLowerCase());
+        const peliId = func?.peliculas?.id || peliDb?.id;
+        const imgUrl = func?.peliculas?.imagen_url || peliDb?.imagen_url || o.imagen_url || 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500';
+        const fechaFunc = func?.fecha_hora_inicio || o.fecha_compra;
+        const formatoIdioma = o.funcion_horario || (func ? `${func.formato} ${func.idioma}` : '');
+        const clave = peliId || tit.toLowerCase();
+
+        if (!peliculasMap.has(clave)) {
+          const resenaExistente = peliId 
+            ? resenasUsuario.find(r => r.pelicula_id === peliId)
+            : null;
+
+          peliculasMap.set(clave, {
+            peliculaId: peliId,
+            peliculaTitulo: tit,
+            imagenUrl: imgUrl,
+            formatoIdioma: formatoIdioma,
+            fechaUltimaFuncion: fechaFunc,
+            cantidadEntradas: o.items_entrada?.length || 1,
+            resena: resenaExistente || null
+          });
+        } else {
+          const entry = peliculasMap.get(clave)!;
+          entry.cantidadEntradas += (o.items_entrada?.length || 1);
+        }
+      }
+      this.misPeliculas.set(Array.from(peliculasMap.values()));
+    } catch (e) {
+      console.error('Error actualizando mis películas:', e);
+    }
+  }
+
   // Suscripción reactiva Supabase Realtime a actualizaciones de validación QR / Candy
   private suscribirOrdenesRealtime(userId: string): void {
     if (this.canalRealtime) return;
@@ -417,11 +486,17 @@ export class Perfil implements OnInit, OnDestroy {
             lista.map(item => {
               if (item.id === updated.id) {
                 const evaluacion = this.evaluarCancelacion(updated, item.fecha_hora_inicio);
+                const entradaValidada = Boolean(updated.entrada_validada);
+                const candyEntregado = Boolean(updated.candy_entregado);
+                const canjeadaCompleta = item.esSoloCandy
+                  ? candyEntregado
+                  : (item.items_candy && item.items_candy.length > 0 ? (entradaValidada && candyEntregado) : entradaValidada);
                 return {
                   ...item,
                   estado: updated.estado,
-                  entrada_validada: Boolean(updated.entrada_validada),
-                  candy_entregado: Boolean(updated.candy_entregado),
+                  entrada_validada: entradaValidada,
+                  candy_entregado: candyEntregado,
+                  canjeadaCompleta,
                   puedeCancelar: evaluacion.puede,
                   motivoNoCancelable: evaluacion.motivo
                 };
@@ -429,6 +504,9 @@ export class Perfil implements OnInit, OnDestroy {
               return item;
             })
           );
+
+          // Disparar sincronización silenciosa para refrescar "Mis Películas" en tiempo real
+          this.refrescarOrdenesSilencioso();
         }
       )
       .subscribe();
@@ -578,6 +656,7 @@ export class Perfil implements OnInit, OnDestroy {
   // Cancelación modal
   iniciarCancelacion(orden: OrdenUsuario): void {
     if (!orden.puedeCancelar) return;
+    this.modalCancelarError.set(null);
     this.ordenACancelar.set(orden);
     this.modalCancelarAbierto.set(true);
   }
@@ -585,6 +664,7 @@ export class Perfil implements OnInit, OnDestroy {
   cerrarModalCancelar(): void {
     if (this.procesandoCancelacion()) return;
     this.modalCancelarAbierto.set(false);
+    this.modalCancelarError.set(null);
     this.ordenACancelar.set(null);
   }
 
@@ -594,6 +674,7 @@ export class Perfil implements OnInit, OnDestroy {
     if (!orden || this.procesandoCancelacion()) return;
 
     this.procesandoCancelacion.set(true);
+    this.modalCancelarError.set(null);
     this.mensajeExito.set(null);
     this.mensajeError.set(null);
 
@@ -606,26 +687,22 @@ export class Perfil implements OnInit, OnDestroy {
         .single();
 
       if (errVerif || !ordenActual) {
-        this.mensajeError.set('No se pudo verificar el estado actual de la entrada en el servidor.');
+        this.modalCancelarError.set('No se pudo verificar el estado actual de la entrada en el servidor.');
         this.procesandoCancelacion.set(false);
         return;
       }
 
       if (ordenActual.entrada_validada) {
-        this.mensajeError.set('La entrada ya fue validada por el personal de sala y no puede ser cancelada.');
-        this.modalCancelarAbierto.set(false);
-        this.ordenACancelar.set(null);
+        this.modalCancelarError.set('La entrada ya fue validada por el personal de sala y no puede ser cancelada.');
         this.procesandoCancelacion.set(false);
-        await this.cargarDatosPerfil();
+        await this.refrescarOrdenesSilencioso();
         return;
       }
 
       if (ordenActual.estado === 'CANCELADA') {
-        this.mensajeError.set('La entrada ya se encuentra cancelada.');
-        this.modalCancelarAbierto.set(false);
-        this.ordenACancelar.set(null);
+        this.modalCancelarError.set('La entrada ya se encuentra cancelada.');
         this.procesandoCancelacion.set(false);
-        await this.cargarDatosPerfil();
+        await this.refrescarOrdenesSilencioso();
         return;
       }
 

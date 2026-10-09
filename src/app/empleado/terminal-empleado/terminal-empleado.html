@@ -108,11 +108,13 @@
 
       <div class="modulos-validacion-grid">
 
-        <!-- MÓDULO 1: ENTRADAS A SALA (ACCESO) -->
+        <!-- MÓDULO: ENTRADAS A SALA (ACCESO) -->
         <div class="modulo-card">
           <div class="modulo-header">
-            <h3 class="modulo-titulo">1. ENTRADAS A SALA</h3>
-            @if (orden.entrada_validada) {
+            <h3 class="modulo-titulo">ENTRADAS A SALA</h3>
+            @if (!orden.tiene_entradas) {
+              <span class="estado-chip estado-vacio">SIN ENTRADAS</span>
+            } @else if (orden.entrada_validada) {
               <span class="estado-chip estado-validado">UTILIZADO</span>
             } @else {
               <span class="estado-chip estado-pendiente">PENDIENTE</span>
@@ -120,41 +122,49 @@
           </div>
 
           <div class="modulo-cuerpo">
-            <h4 class="pelicula-nombre">{{ orden.pelicula_titulo }}</h4>
-            <p class="pelicula-horario">{{ orden.funcion_horario }}</p>
-            
-            <div class="butacas-bloque">
-              <span class="lbl-butacas">Butacas asignadas:</span>
-              <p class="butacas-detalle">{{ orden.butacas_texto }}</p>
-            </div>
-
-            <!-- BOTÓN / ESTADO DE ENTRADA -->
-            @if (orden.entrada_validada) {
-              <div class="aviso-ya-validado">
-                <span class="icono-aviso">✕</span>
-                <div>
-                  <strong>Entrada ya utilizada</strong>
-                  <p class="fecha-validada-txt">
-                    Ingresó el {{ orden.fecha_validacion_entrada | date:'dd/MM/yyyy HH:mm:ss' }}hs
-                  </p>
-                </div>
+            @if (!orden.tiene_entradas) {
+              <div class="candy-vacio-box">
+                <p>Esta orden no contiene entradas.</p>
               </div>
             } @else {
-              <button 
-                type="button" 
-                class="btn-validar btn-validar-sala"
-                [disabled]="procesandoAccion()"
-                (click)="validarEntrada()">
-                CONFIRMAR INGRESO A SALA
-              </button>
+              <h4 class="pelicula-nombre">{{ orden.pelicula_titulo }}</h4>
+              <p class="pelicula-horario">{{ orden.funcion_horario }}</p>
+              
+              <div class="butacas-bloque">
+                <span class="lbl-butacas">Butacas asignadas:</span>
+                <p class="butacas-detalle">{{ orden.butacas_texto }}</p>
+              </div>
+
+              <!-- BOTÓN / ESTADO DE ENTRADA -->
+              @if (orden.entrada_validada) {
+                <div class="aviso-ya-validado">
+                  <span class="icono-aviso">✕</span>
+                  <div>
+                    <strong>Entrada ya utilizada</strong>
+                    @if (orden.fecha_validacion_entrada) {
+                      <p class="fecha-validada-txt">
+                        Ingresó el {{ orden.fecha_validacion_entrada | date:'dd/MM/yyyy HH:mm:ss' }}hs
+                      </p>
+                    }
+                  </div>
+                </div>
+              } @else {
+                <button 
+                  type="button" 
+                  class="btn-validar btn-validar-sala"
+                  [disabled]="procesandoAccion()"
+                  (click)="validarEntrada()">
+                  CONFIRMAR INGRESO A SALA
+                </button>
+              }
             }
           </div>
         </div>
 
-        <!-- MÓDULO 2: CANDY BAR (CONFITERÍA) -->
+        <!-- MÓDULO: CANDY BAR (CONFITERÍA) -->
         <div class="modulo-card">
           <div class="modulo-header">
-            <h3 class="modulo-titulo">2. CANDY BAR</h3>
+            <h3 class="modulo-titulo">CANDY BAR</h3>
             @if (orden.items_candy.length === 0) {
               <span class="estado-chip estado-vacio">SIN CANDY</span>
             } @else if (orden.candy_entregado) {
@@ -185,9 +195,11 @@
                   <span class="icono-aviso">✕</span>
                   <div>
                     <strong>Pedido ya entregado</strong>
-                    <p class="fecha-validada-txt">
-                      Retirado el {{ orden.fecha_validacion_candy | date:'dd/MM/yyyy HH:mm:ss' }}hs
-                    </p>
+                    @if (orden.fecha_validacion_candy) {
+                      <p class="fecha-validada-txt">
+                        Retirado el {{ orden.fecha_validacion_candy | date:'dd/MM/yyyy HH:mm:ss' }}hs
+                      </p>
+                    }
                   </div>
                 </div>
               } @else {

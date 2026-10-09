@@ -116,6 +116,16 @@ export class AdminService {
           .update(pelicula)
           .eq('id', pelicula.id);
         if (error) throw error;
+
+        // Si la película está en preventa y tiene precio_preventa definido,
+        // sincronizar también el precio_base de sus funciones asociadas en la base de datos
+        if (pelicula.en_preventa && pelicula.precio_preventa != null && Number(pelicula.precio_preventa) > 0) {
+          await this.supabase
+            .from('funciones')
+            .update({ precio_base: Number(pelicula.precio_preventa) })
+            .eq('pelicula_id', pelicula.id);
+        }
+
         await this.registrarAuditoria('ACTUALIZAR_PELICULA', 'PELICULAS', `Película actualizada: ${pelicula.titulo}`);
       } else {
         // Crear
@@ -189,15 +199,27 @@ export class AdminService {
     pelicula_id: string;
     sala_id: string;
     fecha_hora_inicio: string;
+    fecha_hora_fin?: string;
     formato: string;
     idioma: string;
     precio_base: number;
   }): Promise<boolean> {
     try {
+      let fechaFin = funcion.fecha_hora_fin;
+      if (!fechaFin) {
+        fechaFin = new Date(new Date(funcion.fecha_hora_inicio).getTime() + 120 * 60000).toISOString();
+      }
+
       const { error } = await this.supabase
         .from('funciones')
         .insert({
-          ...funcion,
+          pelicula_id: funcion.pelicula_id,
+          sala_id: funcion.sala_id,
+          fecha_hora_inicio: funcion.fecha_hora_inicio,
+          fecha_hora_fin: fechaFin,
+          formato: funcion.formato,
+          idioma: funcion.idioma,
+          precio_base: funcion.precio_base,
           activa: true
         });
       if (error) throw error;

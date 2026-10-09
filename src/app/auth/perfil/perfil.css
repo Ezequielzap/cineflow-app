@@ -134,8 +134,7 @@
 }
 
 .stat-card {
-  background-color: #1a1a1a;
-  border: 1px solid #2a2a2a;
+
   padding: 16px 22px;
   border-radius: 10px;
   min-width: 220px;
@@ -252,8 +251,7 @@
 }
 
 .datos-form-card {
-  background-color: #141416;
-  border: 1px solid #222226;
+
   border-radius: 14px;
   padding: 2rem;
 }
@@ -485,6 +483,19 @@
   background-color: #121214;
 }
 
+.ticket-card.ticket-canjeada {
+  opacity: 0.65;
+  filter: grayscale(0.9);
+  background-color: #121214;
+  border-color: #27272a;
+  transition: filter 0.25s ease, opacity 0.25s ease;
+}
+
+.ticket-card.ticket-canjeada:hover {
+  opacity: 0.85;
+  filter: grayscale(0.4);
+}
+
 .ticket-top {
   display: flex;
   gap: 16px;
@@ -617,6 +628,8 @@
 }
 
 .estado-pagada { background-color: rgba(46, 204, 113, 0.15); color: #2ecc71; border: 1px solid rgba(46, 204, 113, 0.3); }
+.estado-disponible { background-color: rgba(46, 204, 113, 0.15); color: #2ecc71; border: 1px solid rgba(46, 204, 113, 0.3); }
+.estado-utilizada { background-color: rgba(161, 161, 170, 0.15); color: #a1a1aa; border: 1px solid rgba(161, 161, 170, 0.3); }
 .estado-cancelada { background-color: rgba(229, 9, 20, 0.15); color: #ff6b6b; border: 1px solid rgba(229, 9, 20, 0.3); }
 
 .ticket-divisor {
@@ -663,11 +676,13 @@
   margin-top: 16px;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 8px;
 }
 
 .btn-ver-qr {
   width: 100%;
+  max-width: 220px;
   background-color: #27272a;
   color: #ffffff;
   border: 1px solid #3f3f46;
@@ -677,6 +692,7 @@
   font-size: 0.85rem;
   cursor: pointer;
   transition: all 0.2s ease;
+  text-align: center;
 }
 
 .btn-ver-qr:hover {
@@ -686,19 +702,22 @@
 
 .btn-cancelar {
   width: 100%;
-  background: transparent;
-  color: #ff6b6b;
-  border: 1px solid #dc2626;
+  max-width: 220px;
+  background-color: #dc2626;
+  color: #ffffff;
+  border: 1px solid #b91c1c;
   padding: 8px;
   border-radius: 6px;
   font-weight: 700;
   font-size: 0.82rem;
   cursor: pointer;
   transition: all 0.2s;
+  text-align: center;
 }
 
 .btn-cancelar:hover {
-  background-color: #dc2626;
+  background-color: #b91c1c;
+  border-color: #991b1b;
   color: #ffffff;
 }
 
@@ -708,6 +727,21 @@
   color: #71717a;
   font-style: italic;
   padding: 4px 0;
+  max-width: 260px;
+}
+
+.aviso-canjeada {
+  display: block;
+  text-align: center;
+  font-size: 0.78rem;
+  color: #a1a1aa;
+  font-weight: 600;
+  padding: 8px 12px;
+  background: #18181b;
+  border: 1px solid #27272a;
+  border-radius: 6px;
+  max-width: 280px;
+  line-height: 1.4;
 }
 
 .aviso-cancelada {
@@ -716,9 +750,11 @@
   font-size: 0.8rem;
   color: #ff6b6b;
   font-weight: 600;
-  padding: 6px;
+  padding: 8px 12px;
   background: rgba(229, 9, 20, 0.08);
-  border-radius: 4px;
+  border: 1px solid rgba(229, 9, 20, 0.2);
+  border-radius: 6px;
+  max-width: 280px;
 }
 
 /* ================= MODALES ================= */
@@ -924,8 +960,8 @@
 }
 
 .reintegro-destacado {
-  background: rgba(46, 204, 113, 0.08);
-  border: 1px solid rgba(46, 204, 113, 0.25);
+  background: #1f1f23;
+  border: 1px solid #2d2d34;
   border-radius: 8px;
   padding: 16px;
   display: flex;
@@ -934,6 +970,20 @@
   gap: 4px;
   margin-bottom: 16px;
   text-align: center;
+}
+
+.modal-cancelar-error {
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: rgba(220, 38, 38, 0.15);
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  color: #fca5a5;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  font-weight: 600;
 }
 
 .reintegro-label {
@@ -1013,6 +1063,15 @@
 .btn-modal-cancelar-volver:hover:not(:disabled) {
   background: #27272a;
   color: #ffffff;
+}
+
+.btn-modal-cerrar-error {
+  background-color: #27272a;
+  color: #ffffff;
+}
+
+.btn-modal-cerrar-error:hover {
+  background-color: #3f3f46;
 }
 
 /* SECCIÓN DE CUPONES (RN-08 y RN-09) */
@@ -1139,6 +1198,7 @@
 /* ================= BOTONES DE DESCARGA DE TICKET PDF (RF-21) ================= */
 .btn-descargar-ticket-pdf {
   width: 100%;
+  max-width: 220px;
   background-color: transparent;
   color: #e4e4e7;
   border: 1px solid #3f3f46;
@@ -1793,4 +1853,4 @@
   color: #a1a1aa;
   margin: 0;
   line-height: 1.4;
-}
+}

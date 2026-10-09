@@ -18,6 +18,8 @@ export interface OrdenValidacionUI {
   pelicula_titulo: string;
   funcion_horario: string;
   butacas_texto: string;
+  tiene_entradas: boolean;
+  es_solo_candy: boolean;
   entrada_validada: boolean;
   fecha_validacion_entrada?: string | null;
   candy_entregado: boolean;
@@ -74,6 +76,21 @@ export class EmpleadoService {
           subtotal: Number(ic.subtotal || 0)
         }));
 
+        // Buscar items de entrada asociados a esta orden
+        const { data: itemsEntradaDb } = await this.supabase
+          .from('items_entrada')
+          .select('id')
+          .eq('orden_id', o.id);
+
+        const tieneItemsEntrada = Boolean(itemsEntradaDb && itemsEntradaDb.length > 0);
+        const tituloTexto = (o.pelicula_titulo || '').toLowerCase();
+        const butacasTexto = (o.butacas_texto || '').toLowerCase();
+        const esSoloCandy = tituloTexto.includes('confitería') || 
+                            tituloTexto.includes('candy bar') || 
+                            butacasTexto.includes('confitería') || 
+                            (!tieneItemsEntrada && itemsCandy.length > 0);
+        const tieneEntradas = !esSoloCandy && (tieneItemsEntrada || (!butacasTexto.includes('confitería') && !tituloTexto.includes('confitería')));
+
         const ordenUI: OrdenValidacionUI = {
           id: o.id,
           email_contacto: o.email_contacto || 'No especificado',
@@ -81,9 +98,11 @@ export class EmpleadoService {
           fecha_compra: o.fecha_compra || o.created_at,
           qr_code: o.qr_code,
           codigo_manual: o.codigo_manual,
-          pelicula_titulo: o.pelicula_titulo || 'Entrada de Cine',
-          funcion_horario: o.funcion_horario || 'Horario de Función',
-          butacas_texto: o.butacas_texto || 'Entradas a sala',
+          pelicula_titulo: esSoloCandy ? 'Candy Bar (Solo Confitería)' : (o.pelicula_titulo || 'Entrada de Cine'),
+          funcion_horario: esSoloCandy ? 'Retiro en Mostrador' : (o.funcion_horario || 'Horario de Función'),
+          butacas_texto: esSoloCandy ? 'Solo Confitería' : (o.butacas_texto || 'Entradas a sala'),
+          tiene_entradas: tieneEntradas,
+          es_solo_candy: esSoloCandy,
           entrada_validada: Boolean(o.entrada_validada),
           fecha_validacion_entrada: o.fecha_validacion_entrada,
           candy_entregado: Boolean(o.candy_entregado),
@@ -123,6 +142,11 @@ export class EmpleadoService {
             const yaEntregado = Boolean(logsPrevios && logsPrevios.length > 0);
             const fechaEntrega = yaEntregado ? logsPrevios![0].fecha_hora : null;
 
+            const tipoLower = (encontrado.tipo_recompensa || '').toLowerCase();
+            const esPremioEntrada = tipoLower.includes('entrada');
+            const tieneEntradas = esPremioEntrada;
+            const esSoloCandy = !esPremioEntrada;
+
             const ordenUI: OrdenValidacionUI = {
               id: encontrado.id,
               email_contacto: 'Beneficiario Programa Fidelización',
@@ -130,12 +154,15 @@ export class EmpleadoService {
               fecha_compra: encontrado.created_at,
               qr_code: limpio,
               codigo_manual: `CANJE-${tokenCorto}`,
-              pelicula_titulo: 'VOUCHER DE RECOMPENSA FIDELIZACIÓN',
+              pelicula_titulo: esPremioEntrada ? 'VOUCHER DE ENTRADA FIDELIZACIÓN' : 'VOUCHER DE RECOMPENSA FIDELIZACIÓN',
               funcion_horario: 'Canje de Puntos',
-              butacas_texto: 'Sin butacas (Premio)',
-              entrada_validada: true,
-              candy_entregado: yaEntregado,
-              fecha_validacion_candy: fechaEntrega,
+              butacas_texto: esPremioEntrada ? '1 Entrada Gratuita' : 'Sin butacas (Premio)',
+              tiene_entradas: tieneEntradas,
+              es_solo_candy: esSoloCandy,
+              entrada_validada: esPremioEntrada ? yaEntregado : true,
+              fecha_validacion_entrada: esPremioEntrada ? fechaEntrega : null,
+              candy_entregado: esPremioEntrada ? true : yaEntregado,
+              fecha_validacion_candy: esPremioEntrada ? null : fechaEntrega,
               items_candy: [{
                 nombre_item: encontrado.tipo_recompensa,
                 cantidad: 1,
