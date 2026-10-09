@@ -59,6 +59,7 @@ export interface CuponAdmin {
 }
 
 export interface MetricasAdmin {
+  periodo: 'TOTAL' | 'MENSUAL' | 'SEMANAL';
   totalRecaudado: number;
   totalOrdenesPagadas: number;
   totalOrdenesCanceladas: number;
@@ -195,6 +196,53 @@ export class AdminService {
     }
   }
 
+  // ================= REGLAS DE NEGOCIO: SALAS Y LIMPIEZA (RN-05, RN-06, RF-09, RF-12) =================
+  validarSalaDisponible(
+    salaId: string,
+    inicioIso: string,
+    finIso: string,
+    excluirFuncionId?: string
+  ): { disponible: boolean; motivo?: string } {
+    const inicioMs = new Date(inicioIso).getTime();
+    const finMs = new Date(finIso).getTime();
+    const margenLimpiezaMs = 30 * 60 * 1000; // 30 minutos obligatorios de limpieza (RN-05)
+
+    const funcionesSala = this.funciones().filter(
+      f => f.sala_id === salaId && f.activa && f.id !== excluirFuncionId
+    );
+
+    for (const f of funcionesSala) {
+      const fInicioMs = new Date(f.fecha_hora_inicio).getTime();
+      let fFinMs = f.fecha_hora_fin ? new Date(f.fecha_hora_fin).getTime() : fInicioMs + 120 * 60000;
+
+      // Conflicto si la nueva función invade el intervalo [inicioExistente, finExistente + 30 min]
+      // o si la función existente invade [inicioNueva, finNueva + 30 min]
+      if (inicioMs < (fFinMs + margenLimpiezaMs) && (finMs + margenLimpiezaMs) > fInicioMs) {
+        const horaInicioStr = new Date(fInicioMs).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+        const horaFinStr = new Date(fFinMs).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+        const dispDesde = new Date(fFinMs + margenLimpiezaMs).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+        return {
+          disponible: false,
+          motivo: `Conflicto en ${f.sala_nombre}: Ya tiene programada "${f.pelicula_titulo}" (${horaInicioStr} - ${horaFinStr}). Con los 30 min de limpieza queda libre recién a las ${dispDesde}.`
+        };
+      }
+    }
+
+    return { disponible: true };
+  }
+
+  // RF-12: Asignación automática de sala sin conflicto de solapamiento ni limpieza
+  buscarSalaDisponible(inicioIso: string, finIso: string): { salaId: string; salaNombre: string } | null {
+    const salasDisponibles = this.salas();
+    for (const s of salasDisponibles) {
+      const validacion = this.validarSalaDisponible(s.id, inicioIso, finIso);
+      if (validacion.disponible) {
+        return { salaId: s.id, salaNombre: s.nombre };
+      }
+    }
+    return null;
+  }
+
   async crearFuncion(funcion: {
     pelicula_id: string;
     sala_id: string;
@@ -210,11 +258,31 @@ export class AdminService {
         fechaFin = new Date(new Date(funcion.fecha_hora_inicio).getTime() + 120 * 60000).toISOString();
       }
 
+      let salaEfectivaId = funcion.sala_id;
+      let salaNombreEfectivo = '';
+
+      // Si es asignación automática de sala (RN-06 / RF-12)
+      if (salaEfectivaId === 'AUTO' || !salaEfectivaId) {
+        const encontrada = this.buscarSalaDisponible(funcion.fecha_hora_inicio, fechaFin);
+        if (!encontrada) {
+          throw new Error('No hay salas disponibles en ese horario respetando el margen obligatorio de 30 minutos de limpieza.');
+        }
+        salaEfectivaId = encontrada.salaId;
+        salaNombreEfectivo = encontrada.salaNombre;
+      } else {
+        // Validación manual de la sala seleccionada (RN-05)
+        const validacion = this.validarSalaDisponible(salaEfectivaId, funcion.fecha_hora_inicio, fechaFin);
+        if (!validacion.disponible) {
+          throw new Error(validacion.motivo || 'La sala seleccionada está ocupada o en horario de limpieza.');
+        }
+        salaNombreEfectivo = this.salas().find(s => s.id === salaEfectivaId)?.nombre || 'Sala';
+      }
+
       const { error } = await this.supabase
         .from('funciones')
         .insert({
           pelicula_id: funcion.pelicula_id,
-          sala_id: funcion.sala_id,
+          sala_id: salaEfectivaId,
           fecha_hora_inicio: funcion.fecha_hora_inicio,
           fecha_hora_fin: fechaFin,
           formato: funcion.formato,
@@ -223,12 +291,111 @@ export class AdminService {
           activa: true
         });
       if (error) throw error;
-      await this.registrarAuditoria('CREAR_FUNCION', 'FUNCIONES', `Nueva función creada para ${funcion.fecha_hora_inicio}`);
+      await this.registrarAuditoria('CREAR_FUNCION', 'FUNCIONES', `Nueva función creada en ${salaNombreEfectivo} para ${funcion.fecha_hora_inicio}`);
       await this.cargarFunciones();
       return true;
     } catch (e: any) {
       this.error.set(e.message || 'Error al crear función.');
       return false;
+    }
+  }
+
+  // RF-11: Programación por patrones recurrentes con asignación de sala y margen de limpieza
+  async crearFuncionesPorPatron(datos: {
+    pelicula_id: string;
+    pelicula_titulo: string;
+    sala_id: string; // 'AUTO' o UUID
+    diasSemana: number[]; // 0=Domingo, 1=Lunes, ..., 6=Sábado
+    fechaDesde: string; // YYYY-MM-DD
+    fechaHasta: string; // YYYY-MM-DD
+    horaInicio: string; // HH:mm
+    formato: string;
+    idioma: string;
+    precio_base: number;
+    duracionMinutos: number;
+  }): Promise<{ exito: boolean; creadas: number; fallidas: number; mensaje: string }> {
+    try {
+      const [desdeY, desdeM, desdeD] = datos.fechaDesde.split('-').map(Number);
+      const [hastaY, hastaM, hastaD] = datos.fechaHasta.split('-').map(Number);
+      const [hora, min] = datos.horaInicio.split(':').map(Number);
+
+      const actual = new Date(desdeY, desdeM - 1, desdeD);
+      const limite = new Date(hastaY, hastaM - 1, hastaD);
+
+      const funcionesAGenerar: any[] = [];
+      let fallidas = 0;
+
+      while (actual <= limite) {
+        if (datos.diasSemana.includes(actual.getDay())) {
+          const inicioDate = new Date(actual);
+          inicioDate.setHours(hora, min, 0, 0);
+
+          const durMin = datos.duracionMinutos > 0 ? datos.duracionMinutos : 120;
+          const finDate = new Date(inicioDate.getTime() + durMin * 60000);
+
+          const inicioIso = inicioDate.toISOString();
+          const finIso = finDate.toISOString();
+
+          let salaId = datos.sala_id;
+          if (salaId === 'AUTO') {
+            const salaLibre = this.buscarSalaDisponible(inicioIso, finIso);
+            if (salaLibre) {
+              salaId = salaLibre.salaId;
+            } else {
+              fallidas++;
+              actual.setDate(actual.getDate() + 1);
+              continue;
+            }
+          } else {
+            const check = this.validarSalaDisponible(salaId, inicioIso, finIso);
+            if (!check.disponible) {
+              fallidas++;
+              actual.setDate(actual.getDate() + 1);
+              continue;
+            }
+          }
+
+          funcionesAGenerar.push({
+            pelicula_id: datos.pelicula_id,
+            sala_id: salaId,
+            fecha_hora_inicio: inicioIso,
+            fecha_hora_fin: finIso,
+            formato: datos.formato,
+            idioma: datos.idioma,
+            precio_base: datos.precio_base,
+            activa: true
+          });
+        }
+        actual.setDate(actual.getDate() + 1);
+      }
+
+      if (funcionesAGenerar.length === 0) {
+        return {
+          exito: false,
+          creadas: 0,
+          fallidas,
+          mensaje: 'No se generaron funciones: los días y horarios elegidos colisionan con funciones existentes o margen de limpieza de 30 minutos.'
+        };
+      }
+
+      const { error } = await this.supabase
+        .from('funciones')
+        .insert(funcionesAGenerar);
+
+      if (error) throw error;
+
+      await this.registrarAuditoria('CREAR_FUNCIONES_PATRON', 'FUNCIONES', `Programación recurrente: ${funcionesAGenerar.length} funciones creadas para "${datos.pelicula_titulo}"`);
+      await this.cargarFunciones();
+
+      return {
+        exito: true,
+        creadas: funcionesAGenerar.length,
+        fallidas,
+        mensaje: `Se programaron exitosamente ${funcionesAGenerar.length} funciones recurrentes respetando el margen de 30 minutos de limpieza.${fallidas > 0 ? ` (${fallidas} fechas omitidas por solapamiento).` : ''}`
+      };
+    } catch (e: any) {
+      this.error.set(e.message || 'Error al programar funciones por patrón.');
+      return { exito: false, creadas: 0, fallidas: 0, mensaje: e.message || 'Error en programación recurrente.' };
     }
   }
 
@@ -350,19 +517,32 @@ export class AdminService {
   }
 
   // ================= MÉTRICAS Y AUDITORÍA =================
-  async cargarMetricas(): Promise<void> {
+  async cargarMetricas(periodo: 'TOTAL' | 'MENSUAL' | 'SEMANAL' = 'TOTAL'): Promise<void> {
     try {
       // 1. Obtener todas las órdenes
-      const { data: ordenes } = await this.supabase
+      const { data: todasOrdenes } = await this.supabase
         .from('ordenes_compra')
         .select('*');
 
       // 2. Obtener todos los items candy vendidos con el nombre de su producto
-      const { data: itemsCandy } = await this.supabase
+      const { data: todosItemsCandy } = await this.supabase
         .from('items_candy')
-        .select('cantidad, subtotal, productos_candy(nombre)');
+        .select('orden_id, cantidad, subtotal, productos_candy(nombre)');
 
-      if (!ordenes) return;
+      if (!todasOrdenes) return;
+
+      const ahora = new Date();
+      let ordenes = todasOrdenes;
+      if (periodo === 'MENSUAL') {
+        const hace30d = new Date(ahora.getTime() - 30 * 24 * 60 * 60 * 1000);
+        ordenes = todasOrdenes.filter(o => new Date(o.fecha_compra) >= hace30d);
+      } else if (periodo === 'SEMANAL') {
+        const hace7d = new Date(ahora.getTime() - 7 * 24 * 60 * 60 * 1000);
+        ordenes = todasOrdenes.filter(o => new Date(o.fecha_compra) >= hace7d);
+      }
+
+      const ordenesIds = new Set(ordenes.map(o => o.id));
+      const itemsCandy = (todosItemsCandy || []).filter((i: any) => ordenesIds.has(i.orden_id));
 
       let totalRecaudado = 0;
       let totalOrdenesPagadas = 0;
@@ -424,6 +604,7 @@ export class AdminService {
         .sort((a, b) => b.cantidad - a.cantidad);
 
       this.metricas.set({
+        periodo,
         totalRecaudado,
         totalOrdenesPagadas,
         totalOrdenesCanceladas,

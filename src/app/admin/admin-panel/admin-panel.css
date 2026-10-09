@@ -793,3 +793,333 @@
   padding-top: 1rem;
   border-top: 1px solid #222226;
 }
+
+/* ================= TOOLBAR DE MÉTRICAS Y EXPORTACIÓN ================= */
+.toolbar-metricas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.metricas-toolbar-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Selector de Período */
+.periodo-selector {
+  display: inline-flex;
+  background-color: #121214;
+  border: 1px solid #27272a;
+  border-radius: 8px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.btn-periodo {
+  background: transparent;
+  color: #a1a1aa;
+  border: none;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-periodo:hover {
+  color: #ffffff;
+}
+
+.btn-periodo.activo {
+  background-color: #27272a;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+/* Botones de Exportación */
+.exportar-grupo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-exportar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 8px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.btn-exportar-pdf {
+  background-color: rgba(229, 9, 20, 0.12);
+  color: #ef4444;
+  border-color: rgba(229, 9, 20, 0.35);
+}
+
+.btn-exportar-pdf:hover:not(:disabled) {
+  background-color: #e50914;
+  color: #ffffff;
+  border-color: #e50914;
+}
+
+.btn-exportar-pdf:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-exportar-excel {
+  background-color: rgba(34, 197, 94, 0.12);
+  color: #22c55e;
+  border-color: rgba(34, 197, 94, 0.35);
+}
+
+.btn-exportar-excel:hover {
+  background-color: #22c55e;
+  color: #000000;
+  border-color: #22c55e;
+}
+
+/* ================= GRÁFICOS ESTADÍSTICOS VISUALES (RF-25 / RF-29) ================= */
+.graficos-estadisticos-panel {
+  background-color: #121214;
+  border: 1px solid #27272a;
+  border-radius: 10px;
+  padding: 22px;
+  margin-bottom: 30px;
+}
+
+.graficos-header {
+  margin-bottom: 20px;
+}
+
+.graficos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 24px;
+}
+
+.grafico-card {
+  background-color: #18181b;
+  border: 1px solid #27272a;
+  border-radius: 8px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+}
+
+.grafico-titulo {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #f4f4f5;
+  margin: 0 0 16px 0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart-bars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.chart-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.chart-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.82rem;
+}
+
+.chart-bar-nombre {
+  color: #ffffff;
+  font-weight: 700;
+  max-width: 60%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chart-bar-valor {
+  color: #a1a1aa;
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+
+.chart-bar-track {
+  height: 9px;
+  background-color: #27272a;
+  border-radius: 999px;
+  overflow: hidden;
+  position: relative;
+}
+
+.chart-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.fill-pelicula {
+  background: linear-gradient(90deg, #b91c1c, #e50914);
+  box-shadow: 0 0 8px rgba(229, 9, 20, 0.4);
+}
+
+.fill-candy {
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
+}
+
+.chart-bar-sub {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: #71717a;
+}
+
+.grafico-vacio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 10px;
+  color: #71717a;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* ================= MODAL DE FUNCIONES Y PATRÓN RECURRENTE (RF-11) ================= */
+.modo-tabs {
+  display: flex;
+  background-color: #121214;
+  border: 1px solid #27272a;
+  border-radius: 8px;
+  padding: 3px;
+  gap: 3px;
+  margin-bottom: 20px;
+}
+
+.modo-tab-btn {
+  flex: 1;
+  background: transparent;
+  color: #a1a1aa;
+  border: none;
+  font-size: 0.82rem;
+  font-weight: 800;
+  padding: 8px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: center;
+}
+
+.modo-tab-btn:hover {
+  color: #ffffff;
+}
+
+.modo-tab-btn.activo {
+  background-color: #e50914;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(229, 9, 20, 0.4);
+}
+
+.patron-config-box {
+  background-color: #121214;
+  border: 1px solid #27272a;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.patron-dias-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.patron-presets {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-preset-mini {
+  background-color: #27272a;
+  color: #d4d4d8;
+  border: none;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-preset-mini:hover {
+  background-color: #3f3f46;
+  color: #ffffff;
+}
+
+.patron-dias-selector {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.btn-dia-chip {
+  flex: 1;
+  min-width: 40px;
+  background-color: #18181b;
+  border: 1px solid #3f3f46;
+  color: #a1a1aa;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 8px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: center;
+}
+
+.btn-dia-chip:hover {
+  border-color: #71717a;
+  color: #ffffff;
+}
+
+.btn-dia-chip.activo {
+  background-color: rgba(229, 9, 20, 0.15);
+  border-color: #e50914;
+  color: #ffffff;
+}
+
+.mb-0 {
+  margin-bottom: 0 !important;
+}
+
+.mt-2 {
+  margin-top: 0.5rem !important;
+}
+
+.mt-3 {
+  margin-top: 0.75rem !important;
+}

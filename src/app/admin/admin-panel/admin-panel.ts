@@ -2,9 +2,11 @@ import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
 import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import jsPDF from 'jspdf';
 import { AdminService, PeliculaAdmin, FuncionAdmin, ProductoCandyAdmin, CuponAdmin } from '../../core/services/admin.service';
 import { AuthService } from '../../core/services/auth';
 import { SupabaseService } from '../../core/services/supabase';
+import { NotificacionService } from '../../core/services/notificacion.service';
 
 export interface PerfilAdminData {
   id: string;
@@ -29,9 +31,14 @@ export class AdminPanel implements OnInit, OnDestroy {
   readonly adminService = inject(AdminService);
   readonly authService = inject(AuthService);
   private readonly supabase = inject(SupabaseService);
+  readonly notificacionService = inject(NotificacionService);
 
   // Tab activo del panel: Metricas y Auditoria primero por defecto
   tabActivo = signal<'METRICAS' | 'PELICULAS' | 'FUNCIONES' | 'CANDY' | 'CUPONES' | 'DATOS'>('METRICAS');
+
+  // Filtro de período y exportación de métricas
+  periodoMetricas = signal<'TOTAL' | 'MENSUAL' | 'SEMANAL'>('TOTAL');
+  exportandoReporte = signal<boolean>(false);
 
   // Modales
   modalPeliculaAbierto = signal<boolean>(false);
@@ -53,13 +60,20 @@ export class AdminPanel implements OnInit, OnDestroy {
   formEnPreventa = signal<boolean>(false);
   formPrecioPreventa = signal<number | null>(null);
 
-  // Formulario Función
+  // Formulario Función (Individual y Patrón Recurrente)
+  modoProgramacion = signal<'INDIVIDUAL' | 'PATRON'>('INDIVIDUAL');
   formFuncionPeliculaId = signal<string>('');
-  formFuncionSalaId = signal<string>('');
+  formFuncionSalaId = signal<string>('AUTO');
   formFuncionFechaHora = signal<string>('');
   formFuncionFormato = signal<string>('2D');
   formFuncionIdioma = signal<string>('CASTELLANO');
   formFuncionPrecio = signal<number>(5000);
+
+  // Formulario Patrón Recurrente
+  formPatronDias = signal<Set<number>>(new Set([1, 3, 5])); // Lunes(1), Miércoles(3), Viernes(5)
+  formPatronFechaDesde = signal<string>('');
+  formPatronFechaHasta = signal<string>('');
+  formPatronHora = signal<string>('18:00');
 
   // Formulario Candy
   formCandyId = signal<string | null>(null);
@@ -399,8 +413,17 @@ export class AdminPanel implements OnInit, OnDestroy {
       payload.id = this.formPeliculaId()!;
     }
 
+    const peliculaAnterior = this.formPeliculaId()
+      ? this.adminService.peliculas().find(p => p.id === this.formPeliculaId())
+      : null;
+    const estabaEnPreventa = peliculaAnterior?.en_preventa ?? false;
+    const pasaAPreventa = this.formEnPreventa() && !estabaEnPreventa;
+
     const exito = await this.adminService.guardarPelicula(payload);
     if (exito) {
+      if (pasaAPreventa) {
+        await this.notificacionService.emitirNotificacionPreventa(payload.titulo, payload.precio_preventa);
+      }
       this.feedbackExito.set(this.formPeliculaId() ? 'Película actualizada con éxito.' : 'Nueva película creada con éxito.');
       this.modalPeliculaAbierto.set(false);
       this.modalError.set(null);
@@ -418,50 +441,121 @@ export class AdminPanel implements OnInit, OnDestroy {
   // ================= ACCIONES FUNCIONES =================
   abrirModalNuevaFuncion(): void {
     this.modalError.set(null);
+    this.modoProgramacion.set('INDIVIDUAL');
     const primeraPeli = this.adminService.peliculas()[0]?.id || '';
-    const primeraSala = this.adminService.salas()[0]?.id || '';
 
     // Fecha por defecto: hoy a las 18:00
     const now = new Date();
     now.setHours(18, 0, 0, 0);
     const localIso = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
+    // Fechas por defecto para patrón (próximos 14 días)
+    const hoyStr = new Date().toISOString().split('T')[0];
+    const enDosSemanas = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
     this.formFuncionPeliculaId.set(primeraPeli);
-    this.formFuncionSalaId.set(primeraSala);
+    this.formFuncionSalaId.set('AUTO'); // 'AUTO' para asignación automática por defecto
     this.formFuncionFechaHora.set(localIso);
     this.formFuncionFormato.set('2D');
     this.formFuncionIdioma.set('CASTELLANO');
     this.formFuncionPrecio.set(5000);
+
+    this.formPatronDias.set(new Set([1, 3, 5]));
+    this.formPatronFechaDesde.set(hoyStr);
+    this.formPatronFechaHasta.set(enDosSemanas);
+    this.formPatronHora.set('18:00');
+
     this.modalFuncionAbierto.set(true);
   }
 
+  toggleDiaPatron(diaNum: number): void {
+    const s = new Set(this.formPatronDias());
+    if (s.has(diaNum)) {
+      if (s.size > 1) s.delete(diaNum);
+    } else {
+      s.add(diaNum);
+    }
+    this.formPatronDias.set(s);
+  }
+
+  seleccionarPresetDias(tipo: 'TODOS' | 'LUN_VIE' | 'FIN_SEMANA'): void {
+    if (tipo === 'TODOS') {
+      this.formPatronDias.set(new Set([0, 1, 2, 3, 4, 5, 6]));
+    } else if (tipo === 'LUN_VIE') {
+      this.formPatronDias.set(new Set([1, 2, 3, 4, 5]));
+    } else if (tipo === 'FIN_SEMANA') {
+      this.formPatronDias.set(new Set([5, 6, 0]));
+    }
+  }
+
   async guardarFuncion(): Promise<void> {
-    if (!this.formFuncionPeliculaId() || !this.formFuncionSalaId() || !this.formFuncionFechaHora()) {
-      this.modalError.set('Por favor seleccioná película, sala y horario de inicio.');
+    if (!this.formFuncionPeliculaId()) {
+      this.modalError.set('Por favor seleccioná una película.');
       return;
     }
 
     const peli = this.adminService.peliculas().find(p => p.id === this.formFuncionPeliculaId());
     const duracionMin = peli?.duracion_minutos && peli.duracion_minutos > 0 ? peli.duracion_minutos : 120;
-    const inicioDate = new Date(this.formFuncionFechaHora());
-    const finDate = new Date(inicioDate.getTime() + duracionMin * 60000);
 
-    const exito = await this.adminService.crearFuncion({
-      pelicula_id: this.formFuncionPeliculaId(),
-      sala_id: this.formFuncionSalaId(),
-      fecha_hora_inicio: inicioDate.toISOString(),
-      fecha_hora_fin: finDate.toISOString(),
-      formato: this.formFuncionFormato(),
-      idioma: (this.formFuncionIdioma() || 'CASTELLANO').toUpperCase(),
-      precio_base: Number(this.formFuncionPrecio())
-    });
+    if (this.modoProgramacion() === 'INDIVIDUAL') {
+      if (!this.formFuncionFechaHora()) {
+        this.modalError.set('Por favor indicá el horario de inicio.');
+        return;
+      }
 
-    if (exito) {
-      this.feedbackExito.set('Nueva función creada exitosamente.');
-      this.modalFuncionAbierto.set(false);
-      this.modalError.set(null);
+      const inicioDate = new Date(this.formFuncionFechaHora());
+      const finDate = new Date(inicioDate.getTime() + duracionMin * 60000);
+
+      const exito = await this.adminService.crearFuncion({
+        pelicula_id: this.formFuncionPeliculaId(),
+        sala_id: this.formFuncionSalaId() || 'AUTO',
+        fecha_hora_inicio: inicioDate.toISOString(),
+        fecha_hora_fin: finDate.toISOString(),
+        formato: this.formFuncionFormato(),
+        idioma: (this.formFuncionIdioma() || 'CASTELLANO').toUpperCase(),
+        precio_base: Number(this.formFuncionPrecio())
+      });
+
+      if (exito) {
+        this.feedbackExito.set('Nueva función creada exitosamente.');
+        this.modalFuncionAbierto.set(false);
+        this.modalError.set(null);
+      } else {
+        this.modalError.set(this.adminService.error() || 'Error al crear la función.');
+      }
     } else {
-      this.modalError.set(this.adminService.error() || 'Error al crear la función.');
+      // Modo Patrón Recurrente
+      if (!this.formPatronFechaDesde() || !this.formPatronFechaHasta() || !this.formPatronHora()) {
+        this.modalError.set('Por favor completá el rango de fechas y la hora del patrón.');
+        return;
+      }
+
+      if (this.formPatronDias().size === 0) {
+        this.modalError.set('Por favor seleccioná al menos un día de la semana para el patrón.');
+        return;
+      }
+
+      const resultado = await this.adminService.crearFuncionesPorPatron({
+        pelicula_id: this.formFuncionPeliculaId(),
+        pelicula_titulo: peli?.titulo || 'Película',
+        sala_id: this.formFuncionSalaId() || 'AUTO',
+        diasSemana: Array.from(this.formPatronDias()),
+        fechaDesde: this.formPatronFechaDesde(),
+        fechaHasta: this.formPatronFechaHasta(),
+        horaInicio: this.formPatronHora(),
+        formato: this.formFuncionFormato(),
+        idioma: (this.formFuncionIdioma() || 'CASTELLANO').toUpperCase(),
+        precio_base: Number(this.formFuncionPrecio()),
+        duracionMinutos: duracionMin
+      });
+
+      if (resultado.exito) {
+        this.feedbackExito.set(resultado.mensaje);
+        this.modalFuncionAbierto.set(false);
+        this.modalError.set(null);
+      } else {
+        this.modalError.set(resultado.mensaje);
+      }
     }
   }
 
@@ -569,5 +663,226 @@ export class AdminPanel implements OnInit, OnDestroy {
     const nuevo = !c.activo;
     await this.adminService.toggleActivoCupon(c.id, nuevo);
     this.feedbackExito.set(`Cupón ${c.codigo} ahora está ${nuevo ? 'ACTIVO' : 'PAUSADO'}.`);
+  }
+
+  // ================= MÉTRICAS, GRÁFICOS Y EXPORTACIONES =================
+  cambiarPeriodo(periodo: 'TOTAL' | 'MENSUAL' | 'SEMANAL'): void {
+    this.periodoMetricas.set(periodo);
+    this.adminService.cargarMetricas(periodo);
+  }
+
+  obtenerPorcentajePelicula(monto: number): number {
+    const lista = this.adminService.metricas()?.rankingPeliculas || [];
+    if (!lista.length) return 0;
+    const max = Math.max(...lista.map(p => p.total), 1);
+    return Math.min(Math.max(Math.round((monto / max) * 100), 5), 100);
+  }
+
+  obtenerPorcentajeCandy(cantidad: number): number {
+    const lista = this.adminService.metricas()?.rankingCandy || [];
+    if (!lista.length) return 0;
+    const max = Math.max(...lista.map(c => c.cantidad), 1);
+    return Math.min(Math.max(Math.round((cantidad / max) * 100), 5), 100);
+  }
+
+  exportarReportePDF(): void {
+    const m = this.adminService.metricas();
+    if (!m) return;
+
+    this.exportandoReporte.set(true);
+    try {
+      const doc = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      const pageWidth = 210;
+      const margin = 14;
+      let y = 18;
+
+      // Header corporativo
+      doc.setFillColor(18, 18, 20);
+      doc.rect(0, 0, pageWidth, 28, 'F');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(20);
+      doc.setTextColor(255, 255, 255);
+      doc.text('CINE', margin, y);
+
+      doc.setTextColor(229, 9, 20);
+      doc.text('FLOW', margin + 20, y);
+
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(160, 160, 165);
+      doc.text('REPORTE OFICIAL DE FACTURACION Y METRICAS', margin, y + 6);
+
+      doc.setFontSize(8);
+      doc.text(`Emision: ${new Date().toLocaleString('es-AR')}`, pageWidth - margin - 50, y + 6);
+
+      y = 38;
+      const periodoTexto = this.periodoMetricas() === 'TOTAL'
+        ? 'Historico Total Acumulado'
+        : (this.periodoMetricas() === 'MENSUAL' ? 'Ultimos 30 Dias (Mensual)' : 'Ultimos 7 Dias (Semanal)');
+
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(30, 30, 30);
+      doc.text(`Periodo evaluado: ${periodoTexto}`, margin, y);
+      y += 8;
+
+      // Tarjetas ejecutivas
+      doc.setFillColor(245, 245, 247);
+      doc.roundedRect(margin, y, 42, 22, 2, 2, 'F');
+      doc.roundedRect(margin + 45, y, 42, 22, 2, 2, 'F');
+      doc.roundedRect(margin + 90, y, 42, 22, 2, 2, 'F');
+      doc.roundedRect(margin + 135, y, 42, 22, 2, 2, 'F');
+
+      doc.setFontSize(7);
+      doc.setTextColor(100, 100, 100);
+      doc.text('FACTURACION TOTAL', margin + 3, y + 6);
+      doc.text('ORDENES PAGADAS', margin + 48, y + 6);
+      doc.text('ENTRADAS VENDIDAS', margin + 93, y + 6);
+      doc.text('ORDENES CANCELADAS', margin + 138, y + 6);
+
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(22, 163, 74);
+      doc.text(`$${m.totalRecaudado.toLocaleString('es-AR')}`, margin + 3, y + 15);
+      doc.setTextColor(20, 20, 20);
+      doc.text(`${m.totalOrdenesPagadas}`, margin + 48, y + 15);
+      doc.setTextColor(217, 119, 6);
+      doc.text(`${m.totalEntradasVendidas}`, margin + 93, y + 15);
+      doc.setTextColor(220, 38, 38);
+      doc.text(`${m.totalOrdenesCanceladas}`, margin + 138, y + 15);
+
+      y += 32;
+
+      // Tabla Ranking Películas
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(20, 20, 20);
+      doc.text('1. Ranking de Peliculas por Recaudacion', margin, y);
+      y += 6;
+
+      doc.setFillColor(30, 30, 35);
+      doc.rect(margin, y, pageWidth - (margin * 2), 7, 'F');
+      doc.setFontSize(8);
+      doc.setTextColor(255, 255, 255);
+      doc.text('#', margin + 2, y + 5);
+      doc.text('Pelicula', margin + 12, y + 5);
+      doc.text('Tickets Vendidos', margin + 110, y + 5);
+      doc.text('Recaudacion Total ($)', margin + 145, y + 5);
+      y += 7;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(30, 30, 30);
+      m.rankingPeliculas.slice(0, 10).forEach((p, idx) => {
+        doc.setFillColor(idx % 2 === 0 ? 255 : 248, idx % 2 === 0 ? 255 : 248, idx % 2 === 0 ? 255 : 248);
+        doc.rect(margin, y, pageWidth - (margin * 2), 6, 'F');
+        doc.text(`${idx + 1}`, margin + 2, y + 4.5);
+        doc.text(p.titulo.slice(0, 48), margin + 12, y + 4.5);
+        doc.text(`${p.cantidad}`, margin + 110, y + 4.5);
+        doc.text(`$${p.total.toLocaleString('es-AR')}`, margin + 145, y + 4.5);
+        y += 6;
+      });
+
+      y += 8;
+
+      // Tabla Ranking Candy Bar
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(20, 20, 20);
+      doc.text('2. Ranking de Confiteria y Combos', margin, y);
+      y += 6;
+
+      doc.setFillColor(30, 30, 35);
+      doc.rect(margin, y, pageWidth - (margin * 2), 7, 'F');
+      doc.setFontSize(8);
+      doc.setTextColor(255, 255, 255);
+      doc.text('#', margin + 2, y + 5);
+      doc.text('Producto', margin + 12, y + 5);
+      doc.text('Unidades', margin + 110, y + 5);
+      doc.text('Total Recaudado ($)', margin + 145, y + 5);
+      y += 7;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(30, 30, 30);
+      m.rankingCandy.slice(0, 10).forEach((c, idx) => {
+        doc.setFillColor(idx % 2 === 0 ? 255 : 248, idx % 2 === 0 ? 255 : 248, idx % 2 === 0 ? 255 : 248);
+        doc.rect(margin, y, pageWidth - (margin * 2), 6, 'F');
+        doc.text(`${idx + 1}`, margin + 2, y + 4.5);
+        doc.text(c.nombre.slice(0, 48), margin + 12, y + 4.5);
+        doc.text(`${c.cantidad}`, margin + 110, y + 4.5);
+        doc.text(`$${c.total.toLocaleString('es-AR')}`, margin + 145, y + 4.5);
+        y += 6;
+      });
+
+      // Footer
+      doc.setFontSize(7);
+      doc.setTextColor(140, 140, 140);
+      doc.text('CineFlow Admin - Reporte de Gestion y Operacion - Programacion IV UTN FRA', margin, 285);
+
+      const nombreArchivo = `reporte_cineflow_${this.periodoMetricas().toLowerCase()}_${new Date().toISOString().slice(0, 10)}.pdf`;
+      doc.save(nombreArchivo);
+      this.feedbackExito.set(`Reporte PDF "${nombreArchivo}" generado correctamente.`);
+    } catch (e: any) {
+      this.feedbackError.set('Error al exportar reporte PDF.');
+    } finally {
+      this.exportandoReporte.set(false);
+    }
+  }
+
+  exportarReporteExcel(): void {
+    const m = this.adminService.metricas();
+    if (!m) return;
+
+    try {
+      const bom = '\uFEFF';
+      let csv = bom;
+      const periodoTexto = this.periodoMetricas() === 'TOTAL'
+        ? 'Historico Total Acumulado'
+        : (this.periodoMetricas() === 'MENSUAL' ? 'Ultimos 30 Dias (Mensual)' : 'Ultimos 7 Dias (Semanal)');
+
+      csv += 'CINEFLOW - REPORTE GERENCIAL DE VENTAS Y FACTURACION\r\n';
+      csv += `Fecha de Emision;${new Date().toLocaleString('es-AR')}\r\n`;
+      csv += `Periodo;${periodoTexto}\r\n\r\n`;
+
+      csv += '1. RESUMEN EJECUTIVO\r\n';
+      csv += 'Metrica;Valor\r\n';
+      csv += `Facturacion Total Cobrada;$${m.totalRecaudado}\r\n`;
+      csv += `Ordenes Pagadas;${m.totalOrdenesPagadas}\r\n`;
+      csv += `Entradas a Sala Vendidas;${m.totalEntradasVendidas}\r\n`;
+      csv += `Ordenes Canceladas (Reintegradas);${m.totalOrdenesCanceladas}\r\n\r\n`;
+
+      csv += '2. RANKING DE PELICULAS POR RECAUDACION\r\n';
+      csv += 'Puesto;Pelicula;Tickets Vendidos;Total Recaudado ($)\r\n';
+      m.rankingPeliculas.forEach((p, idx) => {
+        csv += `${idx + 1};"${p.titulo.replace(/"/g, '""')}";${p.cantidad};${p.total}\r\n`;
+      });
+      csv += '\r\n';
+
+      csv += '3. RANKING DE CONFITERIA Y COMBOS\r\n';
+      csv += 'Puesto;Producto;Unidades Vendidas;Total Recaudado ($)\r\n';
+      m.rankingCandy.forEach((c, idx) => {
+        csv += `${idx + 1};"${c.nombre.replace(/"/g, '""')}";${c.cantidad};${c.total}\r\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const nombreArchivo = `reporte_cineflow_${this.periodoMetricas().toLowerCase()}_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.setAttribute('download', nombreArchivo);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      this.feedbackExito.set(`Reporte Excel CSV "${nombreArchivo}" exportado correctamente.`);
+    } catch {
+      this.feedbackError.set('Error al exportar reporte Excel.');
+    }
   }
 }

@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { Pelicula } from '../../core/models/pelicula.model';
 import { AuthService } from '../../core/services/auth';
 import { CompraStore } from '../../core/services/compra.store';
+import { NotificacionService } from '../../core/services/notificacion.service';
 
 @Component({
   imports: [PeliculaCard],
@@ -17,9 +18,11 @@ export class Cartelera implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   readonly authService = inject(AuthService);
   private readonly compraStore = inject(CompraStore);
+  private readonly notificacionService = inject(NotificacionService);
 
-  private focusHandler = () => {
-    this.store.load();
+  private focusHandler = async () => {
+    await this.store.load();
+    this.notificacionService.verificarCambiosPreventa(this.peliculas());
   };
 
   constructor() {
@@ -28,7 +31,8 @@ export class Cartelera implements OnInit, OnDestroy {
 
   async ngOnInit(): Promise<void> {
     this.compraStore.limpiarCarrito();
-    this.store.load();
+    await this.store.load();
+    this.notificacionService.verificarCambiosPreventa(this.peliculas());
     if (typeof window !== 'undefined') {
       window.addEventListener('focus', this.focusHandler);
     }
@@ -64,10 +68,6 @@ export class Cartelera implements OnInit, OnDestroy {
     const hoyStr = new Date().toISOString().split('T')[0];
     return this.peliculas().filter(p => !p.en_preventa && p.fecha_estreno && p.fecha_estreno > hoyStr);
   });
-
-  // Alertas de estreno (RF-09, RF-27)
-  alertasSuscritas = signal<Set<string>>(new Set<string>());
-  mensajeAlerta = signal<string | null>(null);
 
   // 1. Signal para el texto que escribe el usuario en el buscador
   terminoBusqueda = signal<string>('');
@@ -115,8 +115,8 @@ export class Cartelera implements OnInit, OnDestroy {
     this.router.navigate(['/pelicula', pelicula.id]);
   }
 
-  // Suscripción a alertas de estreno (RF-09)
-  toggleAlerta(pelicula: Pelicula, event?: Event): void {
+  // Suscripción a alertas de estreno
+  async toggleAlerta(pelicula: Pelicula, event?: Event): Promise<void> {
     if (event) {
       event.stopPropagation();
     }
@@ -126,20 +126,11 @@ export class Cartelera implements OnInit, OnDestroy {
       return;
     }
 
-    const setActual = new Set(this.alertasSuscritas());
-    if (setActual.has(pelicula.id)) {
-      setActual.delete(pelicula.id);
-      this.mensajeAlerta.set(`Alerta cancelada para "${pelicula.titulo}".`);
-    } else {
-      setActual.add(pelicula.id);
-      this.mensajeAlerta.set(`Te avisaremos apenas se habiliten las funciones de "${pelicula.titulo}".`);
-    }
-    this.alertasSuscritas.set(setActual);
-    setTimeout(() => this.mensajeAlerta.set(null), 3500);
+    await this.notificacionService.toggleSuscripcion(pelicula.id, pelicula.titulo);
   }
 
   estaSuscrito(peliculaId: string): boolean {
-    return this.alertasSuscritas().has(peliculaId);
+    return this.notificacionService.estaSuscrito(peliculaId);
   }
 
   formatearFechaEstreno(fechaStr?: string): string {
