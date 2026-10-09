@@ -1,20 +1,16 @@
 <!-- HEADER GLOBAL DEL CINE (ESTILO CINEMARK FULL NEGRO) -->
 @if (mostrarHeader()) {
-  <header class="navbar" [class.nav-empleado]="authService.rol() === 'EMPLEADO'">
+  <header class="navbar" [class.nav-staff]="authService.rol() === 'EMPLEADO' || authService.rol() === 'ADMIN'">
     <div class="logo" [routerLink]="authService.rol() === 'EMPLEADO' ? '/perfil' : (authService.rol() === 'ADMIN' ? '/admin' : '/')">
       <img src="logo.png" alt="CineFlow Logo" class="logo-img">
       <span class="nombre-cine">CINE<span class="highlight">FLOW</span></span>
     </div>
 
-    @if (authService.rol() !== 'EMPLEADO') {
+    @if (!authService.rol() || authService.rol() === 'CLIENTE') {
       <nav class="nav-links">
-        @if (authService.rol() === 'ADMIN') {
-          <a routerLink="/admin" routerLinkActive="activo" class="nav-item">ADMINISTRACIÓN</a>
-        } @else {
-          <a routerLink="/" routerLinkActive="activo" [routerLinkActiveOptions]="{exact: true}" class="nav-item">CARTELERA</a>
-          <a routerLink="/candy" routerLinkActive="activo" class="nav-item">CANDY BAR</a>
-          <a [routerLink]="authService.estaAutenticado() ? '/recompensas' : '/login'" routerLinkActive="activo" class="nav-item">PUNTOS</a>
-        }
+        <a routerLink="/" routerLinkActive="activo" [routerLinkActiveOptions]="{exact: true}" class="nav-item">CARTELERA</a>
+        <a routerLink="/candy" routerLinkActive="activo" class="nav-item">CANDY BAR</a>
+        <a [routerLink]="authService.estaAutenticado() ? '/recompensas' : '/login'" routerLinkActive="activo" class="nav-item">PUNTOS</a>
       </nav>
     }
 
@@ -28,7 +24,7 @@
         </a>
       } @else {
         <div class="user-menu">
-          <a routerLink="/perfil" class="nav-item user-btn-link" title="Mi Perfil">
+          <a [routerLink]="authService.rol() === 'ADMIN' ? '/admin' : '/perfil'" class="nav-item user-btn-link" [title]="authService.rol() === 'ADMIN' ? 'Panel de Administración' : 'Mi Perfil'">
             <svg class="icono-usuario" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
               <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 4c1.93 0 3.5 1.57 3.5 3.5S13.93 13 12 13s-3.5-1.57-3.5-3.5S10.07 6 12 6zm0 14c-2.03 0-4.43-.82-6.14-2.88C7.55 15.8 9.68 15 12 15s4.45.8 6.14 2.12C16.43 19.18 14.03 20 12 20z"/>
             </svg>

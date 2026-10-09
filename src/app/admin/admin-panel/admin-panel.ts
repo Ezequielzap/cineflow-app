@@ -4,20 +4,34 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AdminService, PeliculaAdmin, FuncionAdmin, ProductoCandyAdmin, CuponAdmin } from '../../core/services/admin.service';
 import { AuthService } from '../../core/services/auth';
+import { SupabaseService } from '../../core/services/supabase';
+
+export interface PerfilAdminData {
+  id: string;
+  nombre: string;
+  apellido?: string;
+  email: string;
+  rol: string;
+  fecha_nacimiento?: string;
+  tipo_sangre?: string;
+  color_ojos?: string;
+  dias_vacaciones?: number;
+}
 
 @Component({
   selector: 'app-admin-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, DatePipe, DecimalPipe],
+  imports: [CommonModule, FormsModule, DatePipe, DecimalPipe],
   templateUrl: './admin-panel.html',
   styleUrl: './admin-panel.css'
 })
 export class AdminPanel implements OnInit {
   readonly adminService = inject(AdminService);
   readonly authService = inject(AuthService);
+  private readonly supabase = inject(SupabaseService);
 
-  // Tab activo del panel
-  tabActivo = signal<'PELICULAS' | 'FUNCIONES' | 'CANDY' | 'CUPONES' | 'METRICAS'>('PELICULAS');
+  // Tab activo del panel: Metricas y Auditoria primero por defecto
+  tabActivo = signal<'METRICAS' | 'PELICULAS' | 'FUNCIONES' | 'CANDY' | 'CUPONES' | 'DATOS'>('METRICAS');
 
   // Modales
   modalPeliculaAbierto = signal<boolean>(false);
@@ -60,22 +74,44 @@ export class AdminPanel implements OnInit {
   formCuponCodigo = signal<string>('');
   formCuponDescuento = signal<number>(20);
 
+  // Gestión de Datos Personales del Administrador
+  perfilAdmin = signal<PerfilAdminData | null>(null);
+  editNombre = signal<string>('');
+  editApellido = signal<string>('');
+  editFechaNacimiento = signal<string>('');
+  editTipoSangre = signal<string>('');
+  editColorOjos = signal<string>('');
+  editDiasVacaciones = signal<number>(14);
+
+  guardandoDatos = signal<boolean>(false);
+  mensajeDatosExito = signal<string | null>(null);
+  mensajeDatosError = signal<string | null>(null);
+
   // Mensajes feedback
   feedbackExito = signal<string | null>(null);
   feedbackError = signal<string | null>(null);
 
-  ngOnInit(): void {
-    this.cargarDatosGenerales();
+  async ngOnInit(): Promise<void> {
+    await Promise.all([
+      this.cargarDatosGenerales(),
+      this.adminService.cargarMetricas(),
+      this.adminService.cargarLogsAuditoria(),
+      this.cargarDatosPerfilAdmin()
+    ]);
   }
 
-  setTab(tab: 'PELICULAS' | 'FUNCIONES' | 'CANDY' | 'CUPONES' | 'METRICAS'): void {
+  setTab(tab: 'METRICAS' | 'PELICULAS' | 'FUNCIONES' | 'CANDY' | 'CUPONES' | 'DATOS'): void {
     this.tabActivo.set(tab);
     this.feedbackExito.set(null);
     this.feedbackError.set(null);
+    this.mensajeDatosExito.set(null);
+    this.mensajeDatosError.set(null);
 
     if (tab === 'METRICAS') {
       this.adminService.cargarMetricas();
       this.adminService.cargarLogsAuditoria();
+    } else if (tab === 'DATOS') {
+      this.cargarDatosPerfilAdmin();
     }
   }
 
@@ -87,6 +123,111 @@ export class AdminPanel implements OnInit {
       this.adminService.cargarProductosCandy(),
       this.adminService.cargarCupones()
     ]);
+  }
+
+  async cargarDatosPerfilAdmin(): Promise<void> {
+    const user = await this.authService.obtenerUsuario();
+    if (!user) return;
+
+    try {
+      const { data: usuarioData } = await this.supabase
+        .from('usuarios')
+        .select('*')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (usuarioData) {
+        this.perfilAdmin.set({
+          id: usuarioData.id,
+          nombre: usuarioData.nombre || user.user_metadata?.['nombre_completo'] || 'Administrador',
+          apellido: usuarioData.apellido || '',
+          email: usuarioData.email || user.email || '',
+          rol: usuarioData.rol || 'ADMIN',
+          fecha_nacimiento: usuarioData.fecha_nacimiento || null,
+          tipo_sangre: usuarioData.tipo_sangre || null,
+          color_ojos: usuarioData.color_ojos || null,
+          dias_vacaciones: usuarioData.dias_vacaciones ?? 14
+        });
+
+        this.editNombre.set(usuarioData.nombre || user.user_metadata?.['nombre'] || '');
+        this.editApellido.set(usuarioData.apellido || user.user_metadata?.['apellido'] || '');
+        const fnRaw = usuarioData.fecha_nacimiento || user.user_metadata?.['fecha_nacimiento'] || '';
+        this.editFechaNacimiento.set(fnRaw ? String(fnRaw).split('T')[0] : '');
+        this.editTipoSangre.set(usuarioData.tipo_sangre || user.user_metadata?.['tipo_sangre'] || '');
+        this.editColorOjos.set(usuarioData.color_ojos || user.user_metadata?.['color_ojos'] || '');
+        this.editDiasVacaciones.set(usuarioData.dias_vacaciones ?? user.user_metadata?.['dias_vacaciones'] ?? 14);
+      }
+    } catch (err) {
+      console.error('Error al cargar perfil de administrador:', err);
+    }
+  }
+
+  async guardarDatosPersonales(): Promise<void> {
+    const user = await this.authService.obtenerUsuario();
+    if (!user || this.guardandoDatos()) return;
+
+    if (!this.editNombre().trim()) {
+      this.mensajeDatosError.set('El nombre es un campo obligatorio.');
+      return;
+    }
+
+    this.guardandoDatos.set(true);
+    this.mensajeDatosExito.set(null);
+    this.mensajeDatosError.set(null);
+
+    const nom = this.editNombre().trim();
+    const ape = this.editApellido().trim();
+    const fn = this.editFechaNacimiento() || null;
+    const ts = this.editTipoSangre() || null;
+    const co = this.editColorOjos() || null;
+    const dv = Number(this.editDiasVacaciones()) || 14;
+
+    try {
+      const { error: errDb } = await this.supabase
+        .from('usuarios')
+        .update({
+          nombre: nom,
+          apellido: ape,
+          fecha_nacimiento: fn,
+          tipo_sangre: ts,
+          color_ojos: co,
+          dias_vacaciones: dv
+        })
+        .eq('id', user.id);
+
+      if (errDb) {
+        throw new Error('Error en base de datos: ' + errDb.message);
+      }
+
+      await this.supabase.auth.updateUser({
+        data: {
+          nombre: nom,
+          apellido: ape,
+          nombre_completo: `${nom} ${ape}`.trim(),
+          fecha_nacimiento: fn,
+          tipo_sangre: ts,
+          color_ojos: co,
+          dias_vacaciones: dv
+        }
+      });
+
+      this.perfilAdmin.update(p => p ? {
+        ...p,
+        nombre: nom,
+        apellido: ape,
+        fecha_nacimiento: fn ?? undefined,
+        tipo_sangre: ts ?? undefined,
+        color_ojos: co ?? undefined,
+        dias_vacaciones: dv
+      } : null);
+
+      this.mensajeDatosExito.set('Tus datos personales fueron actualizados correctamente.');
+    } catch (err: any) {
+      console.error('Error al guardar datos:', err);
+      this.mensajeDatosError.set(err?.message || 'Ocurrió un error al guardar los cambios.');
+    } finally {
+      this.guardandoDatos.set(false);
+    }
   }
 
   // ================= ACCIONES PELÍCULAS =================

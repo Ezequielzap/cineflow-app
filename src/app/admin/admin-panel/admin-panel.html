@@ -7,22 +7,17 @@
         <span class="admin-tag">CINEFLOW • ADMINISTRACIÓN GENERAL</span>
         <h1 class="admin-title">Panel de Control Ejecutivo</h1>
       </div>
-      <div class="admin-actions-bar">
-        <a routerLink="/empleado" class="btn-goto-empleado">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="3" width="7" height="7"></rect>
-            <rect x="14" y="3" width="7" height="7"></rect>
-            <rect x="14" y="14" width="7" height="7"></rect>
-            <rect x="3" y="14" width="7" height="7"></rect>
-          </svg>
-          TERMINAL QR ESCÁNER
-        </a>
-        <a routerLink="/perfil" class="btn-header-perfil">MI PERFIL</a>
-      </div>
     </div>
 
     <!-- Navegación por Módulos -->
     <nav class="admin-tabs">
+      <button 
+        type="button" 
+        class="admin-tab-btn" 
+        [class.activo]="tabActivo() === 'METRICAS'"
+        (click)="setTab('METRICAS')">
+        MÉTRICAS & AUDITORÍA
+      </button>
       <button 
         type="button" 
         class="admin-tab-btn" 
@@ -54,9 +49,9 @@
       <button 
         type="button" 
         class="admin-tab-btn" 
-        [class.activo]="tabActivo() === 'METRICAS'"
-        (click)="setTab('METRICAS')">
-        MÉTRICAS & AUDITORÍA
+        [class.activo]="tabActivo() === 'DATOS'"
+        (click)="setTab('DATOS')">
+        MIS DATOS
       </button>
     </nav>
   </header>
@@ -436,6 +431,156 @@
             </tbody>
           </table>
         </div>
+      </div>
+    </section>
+  }
+
+  <!-- ================= TAB 6: MIS DATOS ================= -->
+  @if (tabActivo() === 'DATOS') {
+    <section class="admin-section seccion-datos">
+      @if (mensajeDatosExito()) {
+        <div class="admin-alert alert-success">
+          <span>{{ mensajeDatosExito() }}</span>
+          <button type="button" class="btn-close-alert" (click)="mensajeDatosExito.set(null)">✕</button>
+        </div>
+      }
+      @if (mensajeDatosError()) {
+        <div class="admin-alert alert-error">
+          <span>{{ mensajeDatosError() }}</span>
+          <button type="button" class="btn-close-alert" (click)="mensajeDatosError.set(null)">✕</button>
+        </div>
+      }
+
+      <div class="datos-form-card">
+        <div class="datos-card-header">
+          <div>
+            <h2 class="datos-card-titulo">Datos de tu Cuenta de Administrador</h2>
+            <p class="datos-card-sub">Consultá y actualizá tu información personal registrada en CineFlow.</p>
+          </div>
+        </div>
+
+        <form (ngSubmit)="guardarDatosPersonales()" class="form-datos">
+          <div class="form-grid">
+            
+            <!-- Nombre -->
+            <div class="form-group">
+              <label for="admin-nombre" class="form-label">Nombre <span class="campo-obligatorio">*</span></label>
+              <input 
+                id="admin-nombre"
+                type="text" 
+                class="form-control" 
+                [ngModel]="editNombre()" 
+                (ngModelChange)="editNombre.set($event)"
+                name="editNombre" 
+                placeholder="Tu nombre" 
+                required />
+            </div>
+
+            <!-- Apellido -->
+            <div class="form-group">
+              <label for="admin-apellido" class="form-label">Apellido</label>
+              <input 
+                id="admin-apellido"
+                type="text" 
+                class="form-control" 
+                [ngModel]="editApellido()" 
+                (ngModelChange)="editApellido.set($event)"
+                name="editApellido" 
+                placeholder="Tu apellido" />
+            </div>
+
+            <!-- Email (Solo lectura) -->
+            <div class="form-group">
+              <label for="admin-email" class="form-label">Correo Electrónico</label>
+              <input 
+                id="admin-email"
+                type="email" 
+                class="form-control form-control-disabled" 
+                [value]="perfilAdmin()?.email || ''" 
+                disabled 
+                readonly />
+              <span class="form-ayuda">Identificador de cuenta con rol de Administrador</span>
+            </div>
+
+            <!-- Rol (Solo lectura) -->
+            <div class="form-group">
+              <label class="form-label">Rol en el Sistema</label>
+              <div class="rol-display">
+                <span class="badge-rol-datos">ADMINISTRADOR</span>
+              </div>
+            </div>
+
+            <!-- Fecha de Nacimiento -->
+            <div class="form-group">
+              <label for="admin-fecha" class="form-label">Fecha de Nacimiento</label>
+              <input 
+                id="admin-fecha"
+                type="date" 
+                class="form-control" 
+                [ngModel]="editFechaNacimiento()" 
+                (ngModelChange)="editFechaNacimiento.set($event)"
+                name="editFechaNacimiento" />
+            </div>
+
+            <!-- Tipo de Sangre -->
+            <div class="form-group">
+              <label for="admin-sangre" class="form-label">Tipo de Sangre</label>
+              <select 
+                id="admin-sangre"
+                class="form-control form-select" 
+                [ngModel]="editTipoSangre()" 
+                (ngModelChange)="editTipoSangre.set($event)"
+                name="editTipoSangre">
+                <option value="">Seleccionar tipo...</option>
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+                <option value="O+">O+</option>
+                <option value="O-">O-</option>
+              </select>
+            </div>
+
+            <!-- Color de Ojos -->
+            <div class="form-group">
+              <label for="admin-ojos" class="form-label">Color de Ojos</label>
+              <input 
+                id="admin-ojos"
+                type="text" 
+                class="form-control" 
+                [ngModel]="editColorOjos()" 
+                (ngModelChange)="editColorOjos.set($event)"
+                name="editColorOjos" 
+                placeholder="Ej: Marrón, Verde, Celeste..." />
+            </div>
+
+            <!-- Días de Vacaciones -->
+            <div class="form-group">
+              <label for="admin-vacaciones" class="form-label">Días de Vacaciones</label>
+              <input 
+                id="admin-vacaciones"
+                type="number" 
+                min="0"
+                max="365"
+                class="form-control" 
+                [ngModel]="editDiasVacaciones()" 
+                (ngModelChange)="editDiasVacaciones.set($event)"
+                name="editDiasVacaciones" />
+            </div>
+
+          </div>
+
+          <div class="form-footer">
+            <button 
+              type="submit" 
+              class="btn-primary-action" 
+              [disabled]="guardandoDatos() || !editNombre().trim()">
+              {{ guardandoDatos() ? 'Guardando cambios...' : 'Guardar Cambios' }}
+            </button>
+          </div>
+        </form>
       </div>
     </section>
   }

@@ -1,5 +1,5 @@
 import { Component, inject, OnInit, signal, computed } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { AuthService } from '../../core/services/auth';
 import { SupabaseService } from '../../core/services/supabase';
@@ -73,6 +73,7 @@ export interface OrdenUsuario {
 })
 export class Perfil implements OnInit {
   readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly supabase = inject(SupabaseService);
   private readonly cuponService = inject(CuponService);
   readonly ticketPdfService = inject(TicketPdfService);
@@ -279,6 +280,9 @@ export class Perfil implements OnInit {
         this.cupones.set([]);
         if (usuarioData?.rol === 'EMPLEADO') {
           this.tabActivo.set('TERMINAL');
+        } else if (usuarioData?.rol === 'ADMIN') {
+          this.router.navigate(['/admin']);
+          return;
         } else {
           this.tabActivo.set('DATOS');
         }
