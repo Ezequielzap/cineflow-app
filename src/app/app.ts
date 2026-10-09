@@ -39,8 +39,6 @@ export class App {
   readonly mostrarHeader = computed(() => {
     const url = this.rutaActual() || '';
     if (url.startsWith('/login')) return false;
-    if (url.startsWith('/empleado')) return false;
-    if (url.startsWith('/admin')) return false;
     if (url.startsWith('/butacas')) return false;
     if (url.startsWith('/checkout')) return false;
     if (url.startsWith('/confirmacion')) return false;
