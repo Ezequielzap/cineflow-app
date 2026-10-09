@@ -90,6 +90,71 @@ export class AdminPanel implements OnInit {
   // Mensajes feedback
   feedbackExito = signal<string | null>(null);
   feedbackError = signal<string | null>(null);
+  modalError = signal<string | null>(null);
+
+  // Helper para formatear arrays o strings de forma segura en las tablas
+  formatearArray(val: any): string {
+    if (!val) return '';
+    if (Array.isArray(val)) return val.join(' • ');
+    return String(val);
+  }
+
+  // Auto-formateo de fecha de nacimiento admin (DD/MM/AAAA)
+  formatearFechaNacimientoAdmin(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    let val = input.value.replace(/\D/g, '');
+    if (val.length > 8) val = val.substring(0, 8);
+
+    if (val.length >= 5) {
+      val = val.substring(0, 2) + '/' + val.substring(2, 4) + '/' + val.substring(4);
+    } else if (val.length >= 3) {
+      val = val.substring(0, 2) + '/' + val.substring(2);
+    }
+
+    input.value = val;
+    this.editFechaNacimiento.set(val);
+  }
+
+  // Auto-formateo de fecha de estreno película (DD/MM/AAAA)
+  formatearFechaEstreno(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    let val = input.value.replace(/\D/g, '');
+    if (val.length > 8) val = val.substring(0, 8);
+
+    if (val.length >= 5) {
+      val = val.substring(0, 2) + '/' + val.substring(2, 4) + '/' + val.substring(4);
+    } else if (val.length >= 3) {
+      val = val.substring(0, 2) + '/' + val.substring(2);
+    }
+
+    input.value = val;
+    this.formFechaEstreno.set(val);
+  }
+
+  private isoToDdmmyyyy(iso?: string | null): string {
+    if (!iso) return '';
+    const clean = String(iso).split('T')[0];
+    const parts = clean.split('-');
+    if (parts.length === 3) {
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+    return String(iso);
+  }
+
+  private ddmmyyyyToIso(ddmmyyyy?: string | null): string | null {
+    if (!ddmmyyyy) return null;
+    const parts = ddmmyyyy.trim().split('/');
+    if (parts.length === 3 && parts[0].length === 2 && parts[1].length === 2 && parts[2].length === 4) {
+      const d = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      const y = parseInt(parts[2], 10);
+      if (d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 1900 && y <= new Date().getFullYear() + 10) {
+        return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+      }
+    }
+    if (ddmmyyyy.includes('-')) return ddmmyyyy;
+    return null;
+  }
 
   async ngOnInit(): Promise<void> {
     await Promise.all([
@@ -152,7 +217,7 @@ export class AdminPanel implements OnInit {
         this.editNombre.set(usuarioData.nombre || user.user_metadata?.['nombre'] || '');
         this.editApellido.set(usuarioData.apellido || user.user_metadata?.['apellido'] || '');
         const fnRaw = usuarioData.fecha_nacimiento || user.user_metadata?.['fecha_nacimiento'] || '';
-        this.editFechaNacimiento.set(fnRaw ? String(fnRaw).split('T')[0] : '');
+        this.editFechaNacimiento.set(this.isoToDdmmyyyy(fnRaw));
         this.editTipoSangre.set(usuarioData.tipo_sangre || user.user_metadata?.['tipo_sangre'] || '');
         this.editColorOjos.set(usuarioData.color_ojos || user.user_metadata?.['color_ojos'] || '');
         this.editDiasVacaciones.set(usuarioData.dias_vacaciones ?? user.user_metadata?.['dias_vacaciones'] ?? 14);
@@ -171,13 +236,22 @@ export class AdminPanel implements OnInit {
       return;
     }
 
+    const fnInput = this.editFechaNacimiento().trim();
+    let fnIso: string | null = null;
+    if (fnInput) {
+      fnIso = this.ddmmyyyyToIso(fnInput);
+      if (!fnIso) {
+        this.mensajeDatosError.set('Ingresá una fecha de nacimiento válida en formato DD/MM/AAAA.');
+        return;
+      }
+    }
+
     this.guardandoDatos.set(true);
     this.mensajeDatosExito.set(null);
     this.mensajeDatosError.set(null);
 
     const nom = this.editNombre().trim();
     const ape = this.editApellido().trim();
-    const fn = this.editFechaNacimiento() || null;
     const ts = this.editTipoSangre() || null;
     const co = this.editColorOjos() || null;
     const dv = Number(this.editDiasVacaciones()) || 14;
@@ -188,7 +262,7 @@ export class AdminPanel implements OnInit {
         .update({
           nombre: nom,
           apellido: ape,
-          fecha_nacimiento: fn,
+          fecha_nacimiento: fnIso,
           tipo_sangre: ts,
           color_ojos: co,
           dias_vacaciones: dv
@@ -204,7 +278,7 @@ export class AdminPanel implements OnInit {
           nombre: nom,
           apellido: ape,
           nombre_completo: `${nom} ${ape}`.trim(),
-          fecha_nacimiento: fn,
+          fecha_nacimiento: fnIso,
           tipo_sangre: ts,
           color_ojos: co,
           dias_vacaciones: dv
@@ -215,7 +289,7 @@ export class AdminPanel implements OnInit {
         ...p,
         nombre: nom,
         apellido: ape,
-        fecha_nacimiento: fn ?? undefined,
+        fecha_nacimiento: fnIso ?? undefined,
         tipo_sangre: ts ?? undefined,
         color_ojos: co ?? undefined,
         dias_vacaciones: dv
@@ -232,6 +306,7 @@ export class AdminPanel implements OnInit {
 
   // ================= ACCIONES PELÍCULAS =================
   abrirModalNuevaPelicula(): void {
+    this.modalError.set(null);
     this.formPeliculaId.set(null);
     this.formTitulo.set('');
     this.formSinopsis.set('');
@@ -241,13 +316,14 @@ export class AdminPanel implements OnInit {
     this.formClasificacion.set('+13');
     this.formFormatos.set('2D, 3D');
     this.formIdiomas.set('Castellano, Subtitulado');
-    this.formFechaEstreno.set(new Date().toISOString().split('T')[0]);
+    this.formFechaEstreno.set(this.isoToDdmmyyyy(new Date().toISOString().split('T')[0]));
     this.formEnPreventa.set(false);
     this.formPrecioPreventa.set(5500);
     this.modalPeliculaAbierto.set(true);
   }
 
   abrirModalEditarPelicula(p: PeliculaAdmin): void {
+    this.modalError.set(null);
     this.formPeliculaId.set(p.id);
     this.formTitulo.set(p.titulo);
     this.formSinopsis.set(p.sinopsis || '');
@@ -257,7 +333,7 @@ export class AdminPanel implements OnInit {
     this.formClasificacion.set(p.clasificacion || '+13');
     this.formFormatos.set(Array.isArray(p.formato) ? p.formato.join(', ') : (p.formato || '2D'));
     this.formIdiomas.set(Array.isArray(p.idioma) ? p.idioma.join(', ') : (p.idioma || 'Castellano'));
-    this.formFechaEstreno.set(p.fecha_estreno ? p.fecha_estreno.split('T')[0] : '');
+    this.formFechaEstreno.set(this.isoToDdmmyyyy(p.fecha_estreno));
     this.formEnPreventa.set(Boolean(p.en_preventa));
     this.formPrecioPreventa.set(p.precio_preventa || 5500);
     this.modalPeliculaAbierto.set(true);
@@ -265,13 +341,14 @@ export class AdminPanel implements OnInit {
 
   async guardarPelicula(): Promise<void> {
     if (!this.formTitulo().trim()) {
-      this.feedbackError.set('El título de la película es obligatorio.');
+      this.modalError.set('El título de la película es obligatorio.');
       return;
     }
 
     const generosArray = this.formGeneros().split(',').map(g => g.trim()).filter(Boolean);
-    const formatosArray = this.formFormatos().split(',').map(f => f.trim()).filter(Boolean);
-    const idiomasArray = this.formIdiomas().split(',').map(i => i.trim()).filter(Boolean);
+    const formatoVal = this.formFormatos().trim() || '2D';
+    const idiomaVal = this.formIdiomas().trim() || 'Castellano';
+    const fechaEstrenoIso = this.ddmmyyyyToIso(this.formFechaEstreno()) || new Date().toISOString().split('T')[0];
 
     const payload: any = {
       titulo: this.formTitulo().trim(),
@@ -280,9 +357,9 @@ export class AdminPanel implements OnInit {
       imagen_url: this.formImagenUrl().trim() || 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=500',
       generos: generosArray,
       clasificacion: this.formClasificacion(),
-      formato: formatosArray,
-      idioma: idiomasArray,
-      fecha_estreno: this.formFechaEstreno(),
+      formato: formatoVal,
+      idioma: idiomaVal,
+      fecha_estreno: fechaEstrenoIso,
       en_preventa: this.formEnPreventa(),
       precio_preventa: this.formEnPreventa() ? Number(this.formPrecioPreventa()) : null,
       activa: true
@@ -296,8 +373,9 @@ export class AdminPanel implements OnInit {
     if (exito) {
       this.feedbackExito.set(this.formPeliculaId() ? 'Película actualizada con éxito.' : 'Nueva película creada con éxito.');
       this.modalPeliculaAbierto.set(false);
+      this.modalError.set(null);
     } else {
-      this.feedbackError.set(this.adminService.error() || 'Error al guardar la película.');
+      this.modalError.set(this.adminService.error() || 'Error al guardar la película.');
     }
   }
 
@@ -309,6 +387,7 @@ export class AdminPanel implements OnInit {
 
   // ================= ACCIONES FUNCIONES =================
   abrirModalNuevaFuncion(): void {
+    this.modalError.set(null);
     const primeraPeli = this.adminService.peliculas()[0]?.id || '';
     const primeraSala = this.adminService.salas()[0]?.id || '';
 
@@ -328,7 +407,7 @@ export class AdminPanel implements OnInit {
 
   async guardarFuncion(): Promise<void> {
     if (!this.formFuncionPeliculaId() || !this.formFuncionSalaId() || !this.formFuncionFechaHora()) {
-      this.feedbackError.set('Por favor seleccioná película, sala y horario de inicio.');
+      this.modalError.set('Por favor seleccioná película, sala y horario de inicio.');
       return;
     }
 
@@ -344,8 +423,9 @@ export class AdminPanel implements OnInit {
     if (exito) {
       this.feedbackExito.set('Nueva función creada exitosamente.');
       this.modalFuncionAbierto.set(false);
+      this.modalError.set(null);
     } else {
-      this.feedbackError.set(this.adminService.error() || 'Error al crear la función.');
+      this.modalError.set(this.adminService.error() || 'Error al crear la función.');
     }
   }
 
@@ -361,6 +441,7 @@ export class AdminPanel implements OnInit {
 
   // ================= ACCIONES CANDY =================
   abrirModalNuevoCandy(): void {
+    this.modalError.set(null);
     this.formCandyId.set(null);
     this.formCandyNombre.set('');
     this.formCandyDescripcion.set('');
@@ -372,6 +453,7 @@ export class AdminPanel implements OnInit {
   }
 
   abrirModalEditarCandy(c: ProductoCandyAdmin): void {
+    this.modalError.set(null);
     this.formCandyId.set(c.id);
     this.formCandyNombre.set(c.nombre);
     this.formCandyDescripcion.set(c.descripcion || '');
@@ -384,7 +466,7 @@ export class AdminPanel implements OnInit {
 
   async guardarCandy(): Promise<void> {
     if (!this.formCandyNombre().trim()) {
-      this.feedbackError.set('El nombre del producto es obligatorio.');
+      this.modalError.set('El nombre del producto es obligatorio.');
       return;
     }
 
@@ -406,8 +488,9 @@ export class AdminPanel implements OnInit {
     if (ok) {
       this.feedbackExito.set(this.formCandyId() ? 'Producto de confitería actualizado.' : 'Producto agregado al Candy Bar.');
       this.modalCandyAbierto.set(false);
+      this.modalError.set(null);
     } else {
-      this.feedbackError.set(this.adminService.error() || 'Error guardando producto.');
+      this.modalError.set(this.adminService.error() || 'Error guardando producto.');
     }
   }
 
@@ -419,6 +502,7 @@ export class AdminPanel implements OnInit {
 
   // ================= ACCIONES CUPONES =================
   abrirModalNuevoCupon(): void {
+    this.modalError.set(null);
     this.formCuponCodigo.set('');
     this.formCuponDescuento.set(20);
     this.modalCuponAbierto.set(true);
@@ -426,21 +510,22 @@ export class AdminPanel implements OnInit {
 
   async guardarCupon(): Promise<void> {
     if (!this.formCuponCodigo().trim()) {
-      this.feedbackError.set('Ingresá el código del cupón.');
+      this.modalError.set('Ingresá el código del cupón.');
       return;
     }
 
     const ok = await this.adminService.crearCupon({
       codigo: this.formCuponCodigo(),
       porcentaje_descuento: this.formCuponDescuento(),
-      tipo: 'PORCENTAJE'
+      tipo: 'GENERAL'
     });
 
     if (ok) {
       this.feedbackExito.set(`Cupón ${this.formCuponCodigo().toUpperCase()} creado exitosamente.`);
       this.modalCuponAbierto.set(false);
+      this.modalError.set(null);
     } else {
-      this.feedbackError.set(this.adminService.error() || 'Error creando el cupón.');
+      this.modalError.set(this.adminService.error() || 'Error creando el cupón.');
     }
   }
 

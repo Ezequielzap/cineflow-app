@@ -35,6 +35,15 @@ export class SupabaseService {
     from(table: string) {
         return this.clientInstance.from(table);
     }
+
+    //4. atajo para canales y suscripciones en tiempo real
+    channel(name: string) {
+        return this.clientInstance.channel(name);
+    }
+
+    removeChannel(channel: any) {
+        return this.clientInstance.removeChannel(channel);
+    }
 }
 
 

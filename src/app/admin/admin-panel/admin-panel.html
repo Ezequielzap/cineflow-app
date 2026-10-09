@@ -106,15 +106,15 @@
                 <td>
                   <div class="peli-title-box">
                     <strong class="peli-title-txt">{{ p.titulo }}</strong>
-                    <span class="peli-generos-txt">{{ p.generos?.join(', ') }}</span>
+                    <span class="peli-generos-txt">{{ formatearArray(p.generos) }}</span>
                   </div>
                 </td>
                 <td><span class="badge-tag">{{ p.clasificacion }}</span></td>
                 <td>{{ p.duracion_minutos }} min</td>
                 <td>
                   <div class="tech-tags">
-                    <span class="tech-tag">{{ p.formato?.join(' • ') }}</span>
-                    <span class="tech-tag tech-lang">{{ p.idioma?.join(' • ') }}</span>
+                    <span class="tech-tag">{{ formatearArray(p.formato) }}</span>
+                    <span class="tech-tag tech-lang">{{ formatearArray(p.idioma) }}</span>
                   </div>
                 </td>
                 <td>
@@ -138,8 +138,9 @@
                       type="button" 
                       class="btn-action-toggle" 
                       [class.btn-toggle-on]="!p.activa"
+                      [title]="p.activa ? 'Pausar película en cartelera' : 'Activar película en cartelera'"
                       (click)="togglePelicula(p)">
-                      {{ p.activa ? 'Desactivar' : 'Activar' }}
+                      {{ p.activa ? 'Pausar' : 'Activar' }}
                     </button>
                   </div>
                 </td>
@@ -515,10 +516,12 @@
               <label for="admin-fecha" class="form-label">Fecha de Nacimiento</label>
               <input 
                 id="admin-fecha"
-                type="date" 
+                type="text" 
                 class="form-control" 
-                [ngModel]="editFechaNacimiento()" 
-                (ngModelChange)="editFechaNacimiento.set($event)"
+                placeholder="DD/MM/AAAA"
+                maxlength="10"
+                [value]="editFechaNacimiento()" 
+                (input)="formatearFechaNacimientoAdmin($event)" 
                 name="editFechaNacimiento" />
             </div>
 
@@ -592,6 +595,12 @@
         <button type="button" class="btn-close-modal" (click)="modalPeliculaAbierto.set(false)">✕</button>
         <h2 class="modal-title">{{ formPeliculaId() ? 'Editar Película' : 'Nueva Película' }}</h2>
 
+        @if (modalError()) {
+          <div class="modal-alert-error">
+            <span>{{ modalError() }}</span>
+          </div>
+        }
+
         <form (ngSubmit)="guardarPelicula()" class="modal-form">
           <div class="form-row">
             <div class="form-group flex-2">
@@ -615,7 +624,7 @@
 
           <div class="form-group">
             <label class="form-label">Sinopsis</label>
-            <textarea rows="3" class="form-input" [ngModel]="formSinopsis()" (ngModelChange)="formSinopsis.set($event)" name="sinopsis"></textarea>
+            <textarea rows="3" class="form-input form-input-textarea" [ngModel]="formSinopsis()" (ngModelChange)="formSinopsis.set($event)" name="sinopsis" placeholder="Breve descripción del argumento..."></textarea>
           </div>
 
           <div class="form-row">
@@ -625,7 +634,14 @@
             </div>
             <div class="form-group">
               <label class="form-label">Fecha de Estreno</label>
-              <input type="date" class="form-input" [ngModel]="formFechaEstreno()" (ngModelChange)="formFechaEstreno.set($event)" name="fechaEstreno" />
+              <input 
+                type="text" 
+                class="form-input" 
+                placeholder="DD/MM/AAAA"
+                maxlength="10"
+                [value]="formFechaEstreno()" 
+                (input)="formatearFechaEstreno($event)" 
+                name="fechaEstreno" />
             </div>
           </div>
 
@@ -672,6 +688,12 @@
       <div class="modal-dialog admin-modal" (click)="$event.stopPropagation()">
         <button type="button" class="btn-close-modal" (click)="modalFuncionAbierto.set(false)">✕</button>
         <h2 class="modal-title">Programar Nueva Función</h2>
+
+        @if (modalError()) {
+          <div class="modal-alert-error">
+            <span>{{ modalError() }}</span>
+          </div>
+        }
 
         <form (ngSubmit)="guardarFuncion()" class="modal-form">
           <div class="form-group">
@@ -738,6 +760,12 @@
         <button type="button" class="btn-close-modal" (click)="modalCandyAbierto.set(false)">✕</button>
         <h2 class="modal-title">{{ formCandyId() ? 'Editar Producto Candy' : 'Nuevo Producto Candy' }}</h2>
 
+        @if (modalError()) {
+          <div class="modal-alert-error">
+            <span>{{ modalError() }}</span>
+          </div>
+        }
+
         <form (ngSubmit)="guardarCandy()" class="modal-form">
           <div class="form-row">
             <div class="form-group flex-2">
@@ -790,6 +818,12 @@
       <div class="modal-dialog admin-modal modal-sm" (click)="$event.stopPropagation()">
         <button type="button" class="btn-close-modal" (click)="modalCuponAbierto.set(false)">✕</button>
         <h2 class="modal-title">Emitir Nuevo Cupón</h2>
+
+        @if (modalError()) {
+          <div class="modal-alert-error">
+            <span>{{ modalError() }}</span>
+          </div>
+        }
 
         <form (ngSubmit)="guardarCupon()" class="modal-form">
           <div class="form-group">

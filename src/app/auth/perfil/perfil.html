@@ -529,13 +529,15 @@
                 <label for="input-fecha" class="form-label">Fecha de Nacimiento</label>
                 <input 
                   id="input-fecha"
-                  type="date" 
+                  type="text" 
                   class="form-control" 
-                  [ngModel]="editFechaNacimiento()" 
-                  (ngModelChange)="editFechaNacimiento.set($event)"
+                  placeholder="DD/MM/AAAA"
+                  maxlength="10"
+                  [value]="editFechaNacimiento()" 
+                  (input)="formatearFechaNacimiento($event)" 
                   name="editFechaNacimiento" />
                 @if (perfil()?.rol === 'CLIENTE') {
-                  <span class="form-ayuda">Utilizada para aplicar el cupón Senior (+50 años)</span>
+                  <span class="form-ayuda">Utilizada para aplicar el cupón Senior (+50 años) (formato DD/MM/AAAA)</span>
                 }
               </div>
 

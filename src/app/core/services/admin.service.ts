@@ -10,8 +10,8 @@ export interface PeliculaAdmin {
   imagen_url: string;
   generos: string[];
   clasificacion: string;
-  formato: string[];
-  idioma: string[];
+  formato: string | string[];
+  idioma: string | string[];
   fecha_estreno: string;
   en_preventa: boolean;
   precio_preventa?: number | null;
@@ -218,7 +218,7 @@ export class AdminService {
         .eq('id', id);
       if (error) throw error;
       await this.registrarAuditoria('ELIMINAR_FUNCION', 'FUNCIONES', `Función eliminada: ${id}`);
-      await this.cargarFunciones();
+      this.funciones.update(list => list.filter(f => f.id !== id));
       return true;
     } catch (e: any) {
       this.error.set(e.message || 'Error al eliminar función. Podría tener entradas asociadas.');
@@ -335,10 +335,10 @@ export class AdminService {
         .from('ordenes_compra')
         .select('*');
 
-      // 2. Obtener todos los items candy vendidos
+      // 2. Obtener todos los items candy vendidos con el nombre de su producto
       const { data: itemsCandy } = await this.supabase
         .from('items_candy')
-        .select('*');
+        .select('cantidad, subtotal, productos_candy(nombre)');
 
       if (!ordenes) return;
 
@@ -354,14 +354,22 @@ export class AdminService {
           totalRecaudado += Number(o.total || 0);
           totalOrdenesPagadas++;
 
-          const tit = (o.pelicula_titulo || 'Otros').trim();
-          const prev = peliMap.get(tit) || { cantidad: 0, total: 0 };
-          peliMap.set(tit, {
-            cantidad: prev.cantidad + 1,
-            total: prev.total + Number(o.total || 0)
-          });
+          const tit = (o.pelicula_titulo || '').trim();
+          // Excluir compras exclusivas de candy bar del ranking de películas
+          const esSoloCandy = !tit ||
+            tit.toLowerCase().includes('confitería') ||
+            tit.toLowerCase().includes('candy bar') ||
+            !o.butacas_texto;
 
-          // Contar butacas
+          if (!esSoloCandy) {
+            const prev = peliMap.get(tit) || { cantidad: 0, total: 0 };
+            peliMap.set(tit, {
+              cantidad: prev.cantidad + 1,
+              total: prev.total + Number(o.total || 0)
+            });
+          }
+
+          // Contar butacas vendidas
           if (o.butacas_texto) {
             const count = o.butacas_texto.split(',').length;
             totalEntradasVendidas += count;
@@ -376,11 +384,11 @@ export class AdminService {
         .map(([titulo, val]) => ({ titulo, cantidad: val.cantidad, total: val.total }))
         .sort((a, b) => b.total - a.total);
 
-      // Ranking de candy
+      // Ranking de confitería con nombres reales de productos
       const candyMap = new Map<string, { cantidad: number; total: number }>();
       if (itemsCandy) {
-        for (const item of itemsCandy) {
-          const nom = item.nombre_item || 'Item';
+        for (const item of (itemsCandy as any[])) {
+          const nom = item.productos_candy?.nombre || item.nombre_item || 'Producto Candy';
           const prev = candyMap.get(nom) || { cantidad: 0, total: 0 };
           candyMap.set(nom, {
             cantidad: prev.cantidad + Number(item.cantidad || 1),

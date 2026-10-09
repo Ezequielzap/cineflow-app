@@ -1,4 +1,4 @@
-import { Component, inject, OnInit, signal, computed } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy, signal, computed } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { AuthService } from '../../core/services/auth';
@@ -71,13 +71,15 @@ export interface OrdenUsuario {
   templateUrl: './perfil.html',
   styleUrl: './perfil.css'
 })
-export class Perfil implements OnInit {
+export class Perfil implements OnInit, OnDestroy {
   readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly supabase = inject(SupabaseService);
   private readonly cuponService = inject(CuponService);
   readonly ticketPdfService = inject(TicketPdfService);
   private readonly resenaService = inject(ResenaService);
+
+  private canalRealtime: any = null;
 
   // Estados con Signals
   cargando = signal<boolean>(true);
@@ -132,6 +134,13 @@ export class Perfil implements OnInit {
     this.cargarDatosPerfil();
   }
 
+  ngOnDestroy(): void {
+    if (this.canalRealtime) {
+      this.supabase.removeChannel(this.canalRealtime);
+      this.canalRealtime = null;
+    }
+  }
+
   async cargarDatosPerfil() {
     this.cargando.set(true);
     this.mensajeError.set(null);
@@ -169,7 +178,7 @@ export class Perfil implements OnInit {
         this.editNombre.set(usuarioData.nombre || user.user_metadata?.['nombre'] || '');
         this.editApellido.set(usuarioData.apellido || user.user_metadata?.['apellido'] || '');
         const fnRaw = usuarioData.fecha_nacimiento || user.user_metadata?.['fecha_nacimiento'] || '';
-        this.editFechaNacimiento.set(fnRaw ? String(fnRaw).split('T')[0] : '');
+        this.editFechaNacimiento.set(this.isoToDdmmyyyy(fnRaw));
         this.editTipoSangre.set(usuarioData.tipo_sangre || user.user_metadata?.['tipo_sangre'] || '');
         this.editColorOjos.set(usuarioData.color_ojos || user.user_metadata?.['color_ojos'] || '');
         this.editDiasVacaciones.set(usuarioData.dias_vacaciones ?? user.user_metadata?.['dias_vacaciones'] ?? 14);
@@ -273,6 +282,9 @@ export class Perfil implements OnInit {
         // 3. Cargar cupones activos del sistema
         const cuponesDb = await this.cuponService.obtenerCuponesActivos();
         this.cupones.set(cuponesDb);
+
+        // 4. Suscripción en tiempo real a validaciones QR y estado de órdenes
+        this.suscribirOrdenesRealtime(user.id);
       } else {
         // Para roles EMPLEADO y ADMIN, aislar completamente de información de cliente
         this.ordenes.set([]);
@@ -342,6 +354,86 @@ export class Perfil implements OnInit {
     this.mensajeResenaError.set(null);
   }
 
+  // Auto-formateo de Fecha de Nacimiento en formato DD/MM/AAAA (igual que Checkout)
+  formatearFechaNacimiento(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    let val = input.value.replace(/\D/g, '');
+    if (val.length > 8) val = val.substring(0, 8);
+
+    if (val.length >= 5) {
+      val = val.substring(0, 2) + '/' + val.substring(2, 4) + '/' + val.substring(4);
+    } else if (val.length >= 3) {
+      val = val.substring(0, 2) + '/' + val.substring(2);
+    }
+
+    input.value = val;
+    this.editFechaNacimiento.set(val);
+  }
+
+  private isoToDdmmyyyy(iso?: string | null): string {
+    if (!iso) return '';
+    const clean = String(iso).split('T')[0];
+    const parts = clean.split('-');
+    if (parts.length === 3) {
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+    return String(iso);
+  }
+
+  private ddmmyyyyToIso(ddmmyyyy?: string | null): string | null {
+    if (!ddmmyyyy) return null;
+    const parts = ddmmyyyy.trim().split('/');
+    if (parts.length === 3 && parts[0].length === 2 && parts[1].length === 2 && parts[2].length === 4) {
+      const d = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      const y = parseInt(parts[2], 10);
+      if (d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 1900 && y <= new Date().getFullYear()) {
+        return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+      }
+    }
+    if (ddmmyyyy.includes('-')) return ddmmyyyy;
+    return null;
+  }
+
+  // Suscripción reactiva Supabase Realtime a actualizaciones de validación QR / Candy
+  private suscribirOrdenesRealtime(userId: string): void {
+    if (this.canalRealtime) return;
+
+    this.canalRealtime = this.supabase
+      .channel(`ordenes-cliente-${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'ordenes_compra',
+          filter: `usuario_id=eq.${userId}`
+        },
+        (payload: any) => {
+          const updated = payload.new;
+          if (!updated) return;
+
+          this.ordenes.update(lista =>
+            lista.map(item => {
+              if (item.id === updated.id) {
+                const evaluacion = this.evaluarCancelacion(updated, item.fecha_hora_inicio);
+                return {
+                  ...item,
+                  estado: updated.estado,
+                  entrada_validada: Boolean(updated.entrada_validada),
+                  candy_entregado: Boolean(updated.candy_entregado),
+                  puedeCancelar: evaluacion.puede,
+                  motivoNoCancelable: evaluacion.motivo
+                };
+              }
+              return item;
+            })
+          );
+        }
+      )
+      .subscribe();
+  }
+
   // Actualiza los datos personales del usuario en Supabase (usuarios y auth)
   async guardarDatosPersonales(): Promise<void> {
     const user = this.authService.usuario();
@@ -352,13 +444,22 @@ export class Perfil implements OnInit {
       return;
     }
 
+    const fnInput = this.editFechaNacimiento().trim();
+    let fnIso: string | null = null;
+    if (fnInput) {
+      fnIso = this.ddmmyyyyToIso(fnInput);
+      if (!fnIso) {
+        this.mensajeDatosError.set('Ingresá una fecha de nacimiento válida en formato DD/MM/AAAA.');
+        return;
+      }
+    }
+
     this.guardandoDatos.set(true);
     this.mensajeDatosExito.set(null);
     this.mensajeDatosError.set(null);
 
     const nom = this.editNombre().trim();
     const ape = this.editApellido().trim();
-    const fn = this.editFechaNacimiento() || null;
     const ts = this.editTipoSangre() || null;
     const co = this.editColorOjos() || null;
     const dv = Number(this.editDiasVacaciones()) || 14;
@@ -370,7 +471,7 @@ export class Perfil implements OnInit {
         .update({
           nombre: nom,
           apellido: ape,
-          fecha_nacimiento: fn,
+          fecha_nacimiento: fnIso,
           tipo_sangre: ts,
           color_ojos: co,
           dias_vacaciones: dv
@@ -387,7 +488,7 @@ export class Perfil implements OnInit {
           nombre: nom,
           apellido: ape,
           nombre_completo: `${nom} ${ape}`.trim(),
-          fecha_nacimiento: fn,
+          fecha_nacimiento: fnIso,
           tipo_sangre: ts,
           color_ojos: co,
           dias_vacaciones: dv
@@ -399,7 +500,7 @@ export class Perfil implements OnInit {
         ...p,
         nombre: nom,
         apellido: ape,
-        fecha_nacimiento: fn ?? undefined,
+        fecha_nacimiento: fnIso ?? undefined,
         tipo_sangre: ts ?? undefined,
         color_ojos: co ?? undefined,
         dias_vacaciones: dv
@@ -497,6 +598,37 @@ export class Perfil implements OnInit {
     this.mensajeError.set(null);
 
     try {
+      // Verificación en tiempo real contra Supabase para evitar carrera con el escaneo QR del empleado
+      const { data: ordenActual, error: errVerif } = await this.supabase
+        .from('ordenes_compra')
+        .select('estado, entrada_validada')
+        .eq('id', orden.id)
+        .single();
+
+      if (errVerif || !ordenActual) {
+        this.mensajeError.set('No se pudo verificar el estado actual de la entrada en el servidor.');
+        this.procesandoCancelacion.set(false);
+        return;
+      }
+
+      if (ordenActual.entrada_validada) {
+        this.mensajeError.set('La entrada ya fue validada por el personal de sala y no puede ser cancelada.');
+        this.modalCancelarAbierto.set(false);
+        this.ordenACancelar.set(null);
+        this.procesandoCancelacion.set(false);
+        await this.cargarDatosPerfil();
+        return;
+      }
+
+      if (ordenActual.estado === 'CANCELADA') {
+        this.mensajeError.set('La entrada ya se encuentra cancelada.');
+        this.modalCancelarAbierto.set(false);
+        this.ordenACancelar.set(null);
+        this.procesandoCancelacion.set(false);
+        await this.cargarDatosPerfil();
+        return;
+      }
+
       // 1. Marcar la orden como CANCELADA en Supabase (libera las butacas en tiempo real)
       const { error: errOrden } = await this.supabase
         .from('ordenes_compra')
