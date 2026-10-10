@@ -1,3 +1,5 @@
+//Define las recompensas canjeables del programa de fidelización
+
 export interface Recompensa {
   id: string;
   nombre: string;
@@ -9,6 +11,7 @@ export interface Recompensa {
   activo?: boolean;
 }
 
+//la bitácora histórica de canjes
 export interface CanjeRecompensa {
   id: string;
   usuario_id: string;

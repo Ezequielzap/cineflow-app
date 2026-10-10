@@ -1,3 +1,5 @@
+//Modela los cupones de descuento comercial aplicables en el checkout.
+
 export interface Cupon {
   id: string;
   codigo: string;

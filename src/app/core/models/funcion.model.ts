@@ -1,4 +1,7 @@
+//Modela una función proyectada en una sala física específica con fecha y hora de inicio/fin y precio base.
+
 import { FormatoPelicula, IdiomaPelicula } from './pelicula.model';
+
 export interface Funcion {
   id: string;
   pelicula_id: string;

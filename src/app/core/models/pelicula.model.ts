@@ -1,8 +1,10 @@
-export type ClasificacionEdad = 'ATP'|'+13'|'+18';
-export type FormatoPelicula = '2D'|'3D'|'4D'|'5D';
-export type IdiomaPelicula = 'Castellano'|'Subtitulada';
+//Define los tipos de datos principales
 
-//definimos la interfaz de la pelicula = a la de supabese
+export type ClasificacionEdad = 'ATP' | '+13' | '+18';//utilizada luego para validar la fecha de nacimiento en el checkout.
+
+export type FormatoPelicula = '2D' | '3D' | '4D' | '5D';
+
+export type IdiomaPelicula = 'Castellano' | 'Subtitulada';
 
 export interface Pelicula {
   id: string;
@@ -16,10 +18,7 @@ export interface Pelicula {
   idioma: IdiomaPelicula;
   fecha_estreno: string;
   en_preventa: boolean;
-  precio_preventa?: number | null; // Opcional porque solo aplica en preventa
+  precio_preventa?: number | null;
   activa: boolean;
   created_at?: string;
 }
-
-
-

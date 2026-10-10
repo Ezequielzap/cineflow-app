@@ -1,3 +1,4 @@
+
 export interface ProductoCandy {
   id: string;
   nombre: string;
@@ -8,7 +9,7 @@ export interface ProductoCandy {
   imagen_url: string;
   activo: boolean;
 }
-
+//items del carrito
 export interface ItemCandyPedido {
   producto: ProductoCandy;
   cantidad: number;

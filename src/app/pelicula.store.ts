@@ -1,95 +1,97 @@
-//PELICULAS.STORE.TS HACE DE INTERMEDIARIO manejar datos y lógica de películas
-//El Store centraliza el estado y la lógica de los datos, evitando que cada componente tenga que manejar directamente la fuente de datos.
-//Se encarga de pedir las películas, guardarlas en una signal y manejar cosas relacionadas con ellas.
-//es el almacén con las Signals que guarda las películas en memoria y se las entrega listas y cocinadas a los componentes visuales.
+//Store centralizado con Angular Signals para el catálogo de películas en memoria.
 
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { SupabaseService } from './core/services/supabase';
 import { Pelicula } from './core/models/pelicula.model';
 
+/**
+ Almacen reactivo centralizado para la gestion de peliculas en memoria.
+ Implementa Angular Signals signal computed para distribuir el estado de cartelera,
+ */
+
 @Injectable({ providedIn: 'root' })
-
 export class PeliculaStore {
+  /** Inyeccion del cliente de infraestructura de Supabase */
+  private readonly supabase = inject(SupabaseService);
 
-    // Inyectamos el servicio central de Supabase
-    //Quiero utilizar el SupabaseService dentro de PeliculaStore.
-    private readonly supabase = inject(SupabaseService);
 
-    // 1. Signal principal: Lista de películas en memoria
-    //Una Signal que contiene una lista de películas, inicialmente vacía.
-    readonly peliculas = signal<Pelicula[]>([]);
-    
-    //Esto representa si estamos cargando información
-    readonly cargando = signal<boolean>(false);
-    readonly error = signal<string | null>(null);
+  //catalogo completo de peliculas activas en memoria.
+  readonly peliculas = signal<Pelicula[]>([]);
 
-    // 2. Computed Signal: calcula automáticamente el Top 3 Más Taquilleras (RF-06)
-    // Excluye estrictamente preventas y próximos estrenos que aún no debutaron en sala
-    readonly topPeliculas = computed(() => {
-        const hoyStr = new Date().toISOString().split('T')[0];
-        const carteleraActiva = this.peliculas().filter(
-            (p) => !p.en_preventa && (!p.fecha_estreno || p.fecha_estreno <= hoyStr)
-        );
+  //indica si hay una peticion asincrona de carga en curso.
+  readonly cargando = signal<boolean>(false);
 
-        // Prioridad a los tanques más populares de la cartelera activa
-        const favoritas = ['SPIDER-MAN', 'AVENGERS: ENDGAME', 'COYOTE', 'ODISEA', 'NARCISO'];
-        const ordenadas = [...carteleraActiva].sort((a, b) => {
-            const iA = favoritas.findIndex(f => a.titulo.toUpperCase().includes(f));
-            const iB = favoritas.findIndex(f => b.titulo.toUpperCase().includes(f));
-            if (iA !== -1 && iB !== -1) return iA - iB;
-            if (iA !== -1) return -1;
-            if (iB !== -1) return 1;
-            return 0;
-        });
+  //almacena el mensaje de error en caso de fallo de conexion o consulta.
+  readonly error = signal<string | null>(null);
 
-        return ordenadas.slice(0, 3);
-    });
 
-    // 3. Computed Signal: películas en preventa
-    //De todas las películas, quedate solamente con las que están en preventa.
-    readonly preventas = computed(() =>
-        this.peliculas().filter((p) => p.en_preventa)
-
+  //Computed Signal: Calcula reactivamente el Top 3 de peliculas mas destacadas de la cartelera.
+  //Filtra estrictamente excluyendo obras en preventa o fechas futuras que aun no debutaron en sala.
+  readonly topPeliculas = computed(() => {
+    const hoyStr = new Date().toISOString().split('T')[0];
+    const carteleraActiva = this.peliculas().filter(
+      (p) => !p.en_preventa && (!p.fecha_estreno || p.fecha_estreno <= hoyStr)
     );
 
-    constructor() {
-        // Apenas nace el Store, cargamos las películas automáticamente
-        this.load();
+    // Ordenamiento por popularidad de titulos destacados en cartelera activa
+    const favoritas = ['SPIDER-MAN', 'AVENGERS: ENDGAME', 'COYOTE', 'ODISEA', 'NARCISO'];
+    const ordenadas = [...carteleraActiva].sort((a, b) => {
+      const iA = favoritas.findIndex((f) => a.titulo.toUpperCase().includes(f));
+      const iB = favoritas.findIndex((f) => b.titulo.toUpperCase().includes(f));
+      if (iA !== -1 && iB !== -1) return iA - iB;
+      if (iA !== -1) return -1;
+      if (iB !== -1) return 1;
+      return 0;
+    });
+
+    return ordenadas.slice(0, 3);
+  });
+
+  //peliculas catalogadas en modalidad preventa
+  readonly preventas = computed(() =>
+    this.peliculas().filter((p) => p.en_preventa)
+  );
+
+  //Inicializa el Store disparando la carga asincrona inicial de peliculas desde Supabase.
+  constructor() {
+    this.load();
+  }
+
+  /**
+   Busca y recupera una pelicula desde el estado en memoria por su identificador UUID.
+   @param id Identificador unico de la pelicula a buscar.
+   @returns La pelicula encontrada o `undefined` si no existe en el catalogo cargado.
+   */
+  //BUSCADOR
+  find(id: string): Pelicula | undefined {
+    return this.peliculas().find((p) => p.id === id);
+  }
+
+  /**
+   Consulta la tabla peliculas en Supabase, recupera las peliculas activas
+   ordenadas cronologicamente por estreno y actualiza la signal `peliculas`.
+   @returns Promesa que se resuelve una vez sincronizado el estado reactivo.
+   */
+  async load(): Promise<void> {
+    this.cargando.set(true);
+    this.error.set(null);
+    try {
+      const { data, error } = await this.supabase
+        .from('peliculas')
+        .select('*')
+        .eq('activa', true)
+        .order('fecha_estreno', { ascending: false });
+
+      if (error) {
+        throw error;
+      }
+
+      this.peliculas.set((data as Pelicula[]) || []);
+    } catch (err: any) {
+      console.error('Error al cargar peliculas de Supabase:', err);
+      this.error.set(err.message || 'Error al conectar con la base de datos');
+    } finally {
+      this.cargando.set(false);
     }
-    // Busca una película en la memoria por su ID (igual que TaskStore.find)
-    find(id: string): Pelicula | undefined {
-        return this.peliculas().find((p) => p.id === id);
-    }
-
-    //Este método es el que va a traer las películas desde Supabase
-    // Consulta la tabla 'peliculas' en Supabase y actualiza la Signal
-    async load(): Promise<void> {
-        this.cargando.set(true);
-        this.error.set(null);
-        try {
-            //data:los datos que conseguimos
-            //error:el error, si ocurrió alguno
-            const { data, error } = await this.supabase
-                .from('peliculas')
-                .select('*')
-                .eq('activa', true)
-                .order('fecha_estreno', { ascending: false });
-            //pregunta si hubo un error 
-            if (error) {
-                throw error;// si lo hubo pasa al catch
-            }
-
-            // Con .set() actualizamos la signal y todos los componentes se enteran
-            this.peliculas.set((data as Pelicula[]) || []);
-
-        }
-        catch (err: any) {
-            console.error('Error al cargar películas de Supabase:', err);
-            this.error.set(err.message || 'Error al conectar con la base de datos');
-
-        }
-        finally {
-            this.cargando.set(false);
-        }
-    }
+  }
 }
