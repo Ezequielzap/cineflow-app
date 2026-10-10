@@ -5,6 +5,9 @@ import { filter, map, tap } from 'rxjs';
 import { AuthService } from './core/services/auth';
 import { CompraStore } from './core/services/compra.store';
 
+// Componente raiz de la aplicacion (Shell principal).
+// Controla el enrutador principal, la visibilidad condicional del Navbar/Header
+// y la limpieza automatica del carrito cuando el usuario navega a la portada.
 @Component({
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
   selector: 'app-root',

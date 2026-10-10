@@ -6,6 +6,10 @@ import { EmpleadoService, OrdenValidacionUI } from '../../core/services/empleado
 import { AuthService } from '../../core/services/auth';
 import { Html5Qrcode } from 'html5-qrcode';
 
+// Terminal operativa del personal de sala y confiteria (Empleado).
+// Permite escanear codigos QR mediante la camara web del dispositivo (Html5Qrcode)
+// o ingresar el codigo manual alfanumerico para contingencia.
+// Realiza validaciones independientes para entrada a sala y retiro de confiteria (RN-13).
 @Component({
   selector: 'app-terminal-empleado',
   standalone: true,
@@ -30,7 +34,7 @@ export class TerminalEmpleado implements OnInit, OnDestroy {
   ngOnInit(): void {
     // Iniciar con el estado limpio
     this.empleadoService.limpiarSeleccion();
-    // Iniciar la cámara automáticamente si el navegador lo permite
+    // Iniciar la camara automaticamente si el navegador lo permite
     this.iniciarCamara();
   }
 
@@ -38,7 +42,7 @@ export class TerminalEmpleado implements OnInit, OnDestroy {
     this.detenerCamara();
   }
 
-  // RF-23: Iniciar escáner con la cámara del dispositivo
+  // Iniciar escaner con la camara del dispositivo
   async iniciarCamara(): Promise<void> {
     this.errorCamara.set(null);
     try {
@@ -47,7 +51,7 @@ export class TerminalEmpleado implements OnInit, OnDestroy {
       }
 
       await this.html5QrCode.start(
-        { facingMode: 'environment' }, // Preferir cámara trasera en celulares
+        { facingMode: 'environment' }, // Preferir camara trasera en celulares
         {
           fps: 10,
           qrbox: { width: 260, height: 260 },
@@ -63,41 +67,40 @@ export class TerminalEmpleado implements OnInit, OnDestroy {
 
       this.camaraActiva.set(true);
     } catch (err: any) {
-      console.warn('No se pudo acceder a la cámara:', err);
+      console.warn('No se pudo acceder a la camara:', err);
       this.camaraActiva.set(false);
-      this.errorCamara.set('No se pudo acceder a la cámara. Podés ingresar el código alfanumérico manualmente.');
+      this.errorCamara.set('No se pudo acceder a la camara. Podes ingresar el codigo alfanumerico manualmente.');
     }
   }
 
-  // Detener la cámara
+  // Detener la camara
   async detenerCamara(): Promise<void> {
     if (this.html5QrCode && this.html5QrCode.isScanning) {
       try {
         await this.html5QrCode.stop();
         this.camaraActiva.set(false);
       } catch (e) {
-        console.warn('Error al detener cámara:', e);
+        console.warn('Error al detener camara:', e);
       }
     }
   }
 
-  // Callback cuando la cámara detecta un QR
+  // Callback cuando la camara detecta un codigo QR
   async onQrDetectado(decodedText: string): Promise<void> {
-    // Si ya estamos procesando una orden, no reescanear de inmediato
     if (this.empleadoService.buscando() || this.empleadoService.ordenActual()) return;
 
     if (navigator.vibrate) {
       navigator.vibrate(100);
     }
 
-    // Detener la cámara temporalmente para ver la orden
+    // Detener la camara temporalmente para ver la orden
     await this.detenerCamara();
 
     this.codigoInput.set(decodedText);
     await this.empleadoService.buscarOrden(decodedText);
   }
 
-  // RF-23: Búsqueda manual por código tipeado
+  // Busqueda manual por codigo tipeado
   async buscarManual(): Promise<void> {
     const val = this.codigoInput().trim();
     if (!val) return;
@@ -106,7 +109,7 @@ export class TerminalEmpleado implements OnInit, OnDestroy {
     await this.empleadoService.buscarOrden(val);
   }
 
-  // RF-24: Validar ingreso a sala
+  // Validar ingreso a sala de forma independiente (RN-13)
   async validarEntrada(): Promise<void> {
     const orden = this.empleadoService.ordenActual();
     if (!orden || this.procesandoAccion()) return;
@@ -116,7 +119,7 @@ export class TerminalEmpleado implements OnInit, OnDestroy {
     this.procesandoAccion.set(false);
   }
 
-  // RF-24: Validar entrega de candy
+  // Validar entrega de confiteria de forma independiente (RN-13)
   async validarCandy(): Promise<void> {
     const orden = this.empleadoService.ordenActual();
     if (!orden || this.procesandoAccion()) return;

@@ -3,6 +3,9 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth';
 
+// Componente de autenticacion (Login y Registro).
+// Soporta autenticacion por credenciales (email y clave), proveedores federados OAuth (Google y GitHub)
+// y captura los campos de dominio obligatorios para nuevos usuarios (tipo de sangre, color de ojos, fecha de nacimiento, dias de vacaciones).
 @Component({
   selector: 'app-login',
   standalone: true,
@@ -14,7 +17,7 @@ export class Login {
   private authService = inject(AuthService);
   private router = inject(Router);
 
-  // Modo: 'login' o 'registro'
+  // Modo de visualizacion: 'login' o 'registro'
   modo = signal<'login' | 'registro'>('login');
 
   // Campos vinculados al formulario con [(ngModel)]
@@ -24,20 +27,20 @@ export class Login {
   apellido = '';
   fechaNacimiento = '';
   tipoSangre = 'O+';
-  colorOjos = 'Marrón';
+  colorOjos = 'Marron';
   diasVacaciones = 14;
 
-  // Opciones predefinidas
+  // Opciones predefinidas para selects del formulario
   readonly tiposSangre = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
-  readonly coloresOjos = ['Marrón', 'Verde', 'Azul', 'Miel', 'Negro', 'Gris'];
+  readonly coloresOjos = ['Marron', 'Verde', 'Azul', 'Miel', 'Negro', 'Gris'];
 
-  // Estados visuales con Signals
+  // Estados visuales reactivos con Signals
   cargando = signal<boolean>(false);
   errorMensaje = signal<string | null>(null);
   exitoMensaje = signal<string | null>(null);
   mostrarPassword = signal<boolean>(false);
 
-  // Cambiar entre iniciar sesión y registrarse
+  // Alterna entre iniciar sesion y registrarse
   cambiarModo(nuevoModo: 'login' | 'registro') {
     this.modo.set(nuevoModo);
     this.errorMensaje.set(null);
@@ -45,19 +48,19 @@ export class Login {
     this.mostrarPassword.set(false);
   }
 
-  // Alternar visualización de la contraseña (ojo)
+  // Alterna la visualizacion de la contrasena
   toggleMostrarPassword() {
     this.mostrarPassword.update(visible => !visible);
   }
 
-  // Carga rápida de credenciales para testing y corrección de la cátedra
+  // Carga rapida de credenciales para evaluacion
   cargarCredencialesDemo(tipo: 'CLIENTE' | 'EMPLEADO' | 'ADMIN') {
     this.modo.set('login');
     this.errorMensaje.set(null);
     this.exitoMensaje.set(null);
     if (tipo === 'CLIENTE') {
-      this.email = 'ezequielzapata71@gmail.com';
-      this.password = '';
+      this.email = 'ricardocliente@gmail.com';
+      this.password = 'ricardo123';
     } else if (tipo === 'EMPLEADO') {
       this.email = 'ezequielempleado@gmail.com';
       this.password = 'Password123!';
@@ -67,7 +70,7 @@ export class Login {
     }
   }
 
-  // Iniciar sesión con proveedores OAuth (Google o GitHub)
+  // Iniciar sesion con proveedores OAuth (Google o GitHub)
   async loginConOAuth(proveedor: 'google' | 'github') {
     this.errorMensaje.set(null);
     this.exitoMensaje.set(null);
@@ -81,31 +84,31 @@ export class Login {
     }
   }
 
-  // Manejar el envío del formulario
+  // Procesa el envio del formulario de login o registro
   async onSubmit() {
     this.errorMensaje.set(null);
     this.exitoMensaje.set(null);
 
     if (!this.email || !this.password) {
-      this.errorMensaje.set('Por favor, completá tu correo y contraseña.');
+      this.errorMensaje.set('Por favor completa tu correo y contrasena.');
       return;
     }
 
     if (this.modo() === 'registro') {
       if (!this.nombre.trim() || !this.apellido.trim()) {
-        this.errorMensaje.set('Por favor, ingresá tu nombre y apellido.');
+        this.errorMensaje.set('Por favor ingresa tu nombre y apellido.');
         return;
       }
       if (!this.fechaNacimiento) {
-        this.errorMensaje.set('Por favor, seleccioná tu fecha de nacimiento.');
+        this.errorMensaje.set('Por favor selecciona tu fecha de nacimiento.');
         return;
       }
       if (this.password.length < 6) {
-        this.errorMensaje.set('La contraseña debe tener al menos 6 caracteres.');
+        this.errorMensaje.set('La contrasena debe tener al menos 6 caracteres.');
         return;
       }
       if (this.diasVacaciones === null || this.diasVacaciones === undefined || this.diasVacaciones < 0) {
-        this.errorMensaje.set('Ingresá una cantidad válida de días de vacaciones.');
+        this.errorMensaje.set('Ingresa una cantidad valida de dias de vacaciones.');
         return;
       }
     }
@@ -134,20 +137,19 @@ export class Login {
           colorOjos: this.colorOjos,
           diasVacaciones: Number(this.diasVacaciones) || 14
         });
-        this.exitoMensaje.set('Cuenta creada con éxito. Ya podés iniciar sesión.');
+        this.exitoMensaje.set('Cuenta creada con exito. Ya podes iniciar sesion.');
         this.modo.set('login');
         this.password = '';
       }
     } catch (err: any) {
-      // Manejador de errores comunes de Supabase
       if (err.message?.includes('Invalid login credentials')) {
-        this.errorMensaje.set('Correo o contraseña incorrectos.');
+        this.errorMensaje.set('Correo o contrasena incorrectos.');
       } else if (err.message?.includes('User already registered')) {
         this.errorMensaje.set('Ya existe una cuenta registrada con este correo.');
       } else if (err.message?.includes('Email not confirmed')) {
-        this.errorMensaje.set('El correo aún no fue confirmado en Supabase. Confirmalo en Authentication > Users o ejecutá el script en SQL Editor.');
+        this.errorMensaje.set('El correo aun no fue confirmado en Supabase.');
       } else {
-        this.errorMensaje.set(err.message || 'Ocurrió un error inesperado.');
+        this.errorMensaje.set(err.message || 'Ocurrio un error inesperado.');
       }
     } finally {
       this.cargando.set(false);

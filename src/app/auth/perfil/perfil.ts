@@ -66,6 +66,15 @@ export interface OrdenUsuario {
   canjeadaCompleta: boolean;
 }
 
+// Componente del Perfil de Usuario y Panel Operativo.
+// Para Clientes:
+// - Mis Entradas: Historial de compras, descarga de ticket PDF y modal con codigo QR.
+// - Cancelacion de Compras (RN-12): Reintegro en credito virtual hasta 2 horas antes de la funcion.
+// - Mis Peliculas: Catalogo visual de cintas vistas con acceso a resenas y calificaciones.
+// - Mis Cupones: Visualizacion de cupones activos (primera compra RN-08 y mayores de 50 RN-09).
+// - Mis Datos: Edicion de datos personales.
+// Para Empleados:
+// - Terminal Operativa incrustada para escaneo de codigos QR con camara web (RN-13).
 @Component({
   selector: 'app-perfil',
   standalone: true,

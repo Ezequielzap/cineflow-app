@@ -8,6 +8,7 @@ import { AuthService } from '../../core/services/auth';
 import { SupabaseService } from '../../core/services/supabase';
 import { NotificacionService } from '../../core/services/notificacion.service';
 
+// Datos del perfil administrativo para visualizacion
 export interface PerfilAdminData {
   id: string;
   nombre: string;
@@ -20,6 +21,14 @@ export interface PerfilAdminData {
   dias_vacaciones?: number;
 }
 
+// Panel de Control Ejecutivo y Administracion General (/admin).
+// Modulos incluidos:
+// - Metricas & Auditoria: Recaudacion, ranking de peliculas y candy, exportacion PDF y Excel CSV.
+// - Peliculas: Altas, bajas, modificaciones, preventas con precio bonificado (RN-11).
+// - Funciones: Programacion individual y por patron recurrente con buffer de 30 min (RN-05, RN-06).
+// - Candy Bar: Catalogo de productos y combos con costo en puntos (RN-10).
+// - Cupones: Gestion de beneficios comerciales (primera compra RN-08 y senior RN-09).
+// - Mis Datos: Consulta y edicion de datos personales del administrador.
 @Component({
   selector: 'app-admin-panel',
   standalone: true,

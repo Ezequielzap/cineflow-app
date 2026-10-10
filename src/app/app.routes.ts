@@ -13,6 +13,11 @@ import { authGuard } from './core/guards/auth-guard';
 import { adminGuard } from './core/guards/admin.guard';
 import { clienteGuard } from './core/guards/cliente.guard';
 
+// Definicion de rutas declarativas del enrutador de Angular.
+// Protegidas mediante Functional Guards segun rol:
+// - adminGuard: Restringe el acceso exclusivamente a usuarios con rol ADMIN.
+// - authGuard: Exige sesion activa autenticada.
+// - clienteGuard: Evita que empleados o administradores naveguen por la tienda publica.
 export const routes: Routes = [
     { path: '', component: Cartelera, canActivate: [clienteGuard] },
     { path: 'login', component: Login },
