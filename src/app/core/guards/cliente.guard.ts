@@ -1,3 +1,5 @@
+//Redirige a empleados (/perfil) y administradores (/admin) a sus paneles correspondientes si intentan ingresar a la tienda o cartelera.
+
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth';

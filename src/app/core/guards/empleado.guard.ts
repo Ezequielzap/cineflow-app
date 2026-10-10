@@ -1,3 +1,5 @@
+//Protege el módulo de escaneo de QR y validación, permitiendo acceso a roles EMPLEADO y ADMIN.
+
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth';

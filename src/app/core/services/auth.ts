@@ -1,3 +1,5 @@
+//Sesiones JWT, login por contraseña y OAuth, roles, puntos de fidelidad en vivo con Signals y registro de nuevos usuarios en public.usuarios.
+
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { SupabaseService } from './supabase';
 import { User } from '@supabase/supabase-js';
@@ -8,74 +10,64 @@ import { Router } from '@angular/router';
  * Contiene tanto los datos basicos de credenciales como los atributos personales del perfil.
  */
 export interface RegistroUsuarioDTO {
-  /** Correo electronico que oficia como identificador unico de login */
   email: string;
-  /** Clave de acceso en texto plano para envio seguro por canal HTTPS */
   password: string;
-  /** Nombre de pila del usuario */
   nombre: string;
-  /** Apellido del usuario */
   apellido: string;
-  /** Fecha de nacimiento en formato YYYY-MM-DD (validada contra RN-07 y RN-09) */
   fechaNacimiento: string;
-  /** Grupo y factor sanguineo (atributo de dominio) */
   tipoSangre: string;
-  /** Color de ojos del usuario */
   colorOjos: string;
-  /** Cantidad de dias anuales de vacaciones */
   diasVacaciones: number;
 }
 
-/**
- * Servicio central de autenticacion, control de sesiones y gestion de roles de usuario.
- * Utiliza Angular Signals para reactividad inmediata de la sesion en toda la aplicacion.
- * Interactua con Supabase Auth (JWT) y con la tabla relacional `public.usuarios`.
+/*
+ Servicio central de autenticacion, control de sesiones y gestion de roles de usuario.
+ Utiliza Angular Signals para reactividad inmediata de la sesion en toda la aplicacion.
+ Interactua con Supabase Auth (JWT) y con la tabla relacional `public.usuarios`.
  */
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
-  /** Inyeccion del cliente de conexion de Supabase */
+  //Inyeccion del cliente de conexion de Supabase
   private supabaseService = inject(SupabaseService);
 
-  /** Signal interna que mantiene el usuario actualmente autenticado (o null) */
+  //Signal interna que mantiene el usuario actualmente autenticado (o null)
   private _usuario = signal<User | null>(null);
 
-  /** Signal de solo lectura expuesta publicamente para consulta de sesion */
+  //Signal de solo lectura expuesta publicamente para consulta de sesion
   readonly usuario = this._usuario.asReadonly();
 
-  /** Computed Signal: Indica de forma booleana si existe una sesion activa */
+  //Computed Indica de forma booleana si existe una sesion activa
   readonly estaAutenticado = computed(() => this._usuario() !== null);
 
-  /** Inyeccion del enrutador de Angular para redirecciones tras login/logout */
+  //Inyeccion del enrutador de Angular para redirecciones tras login/logout
   private router = inject(Router);
 
-  /** Signal reactiva que mantiene el saldo de puntos de fidelizacion del usuario (RN-10) */
+  //Signal reactiva que mantiene el saldo de puntos de fidelizacion del usuario
   readonly puntosFidelidad = signal<number>(0);
 
-  /** Signal reactiva que mantiene el rol del usuario ('CLIENTE', 'EMPLEADO', 'ADMIN') */
+  //Signal reactiva que mantiene el rol del usuario ('CLIENTE', 'EMPLEADO', 'ADMIN')
   readonly rol = signal<'CLIENTE' | 'EMPLEADO' | 'ADMIN' | null>(null);
 
-  /** Computed Signal: Determina si el usuario tiene privilegios operativos de personal */
+  //Computed Determina si el usuario tiene privilegios operativos de personal
   readonly esEmpleado = computed(() => this.rol() === 'EMPLEADO' || this.rol() === 'ADMIN');
 
-  /** Computed Signal: Determina si el usuario tiene rol exclusivo de Administrador */
+  //Computed Determina si el usuario tiene rol exclusivo de Administrador
   readonly esAdmin = computed(() => this.rol() === 'ADMIN');
 
-  /** Promesa de inicializacion que garantiza la lectura de la sesion antes de ejecutar guards */
+  //Promesa de inicializacion que garantiza la lectura de la sesion antes de ejecutar guards
   private inicializacionPromise: Promise<void>;
 
-  /**
-   * Inicializa el servicio, carga la sesion almacenada y suscribe a eventos en tiempo real.
-   */
+  //Inicializa el servicio, carga la sesion almacenada y suscribe a eventos en tiempo real
   constructor() {
     this.inicializacionPromise = this.iniciarSesionActual();
   }
 
-  /**
-   * Recupera la sesion persistida en el navegador al momento de iniciar la aplicacion.
-   * Si detecta sesion activa, consulta el rol y puntos y aplica redireccion si corresponde.
-   */
+  /*
+  Recupera la sesion persistida en el navegador al momento de iniciar la aplicacion.
+  Si detecta sesion activa, consulta el rol y puntos y aplica redireccion si corresponde.
+  */
   private async iniciarSesionActual() {
     try {
       const { data: { session } } = await this.supabaseService.auth.getSession();
@@ -154,9 +146,7 @@ export class AuthService {
     }
   }
 
-  /**
-   * Metodo alias para refrescar el saldo de puntos de fidelidad en la interfaz.
-   */
+  //Metodo alias para refrescar el saldo de puntos de fidelidad en la interfaz
   async refrescarPuntos() {
     return this.refrescarPerfil();
   }

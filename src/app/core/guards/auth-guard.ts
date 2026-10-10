@@ -1,3 +1,5 @@
+//Control de autenticación general, espera la resolución inicial de sesión y redirige a /login.
+
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth';

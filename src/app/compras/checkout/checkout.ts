@@ -8,6 +8,13 @@ import { SupabaseService } from '../../core/services/supabase';
 import { AuthService } from '../../core/services/auth';
 import { CuponService } from '../../core/services/cupon';
 
+// Componente de Checkout (Pasarela de Pago y Facturacion).
+// Implementa:
+// - RN-07: Validacion estricta de restriccion etaria segun fecha de nacimiento (+13, +18).
+// - RN-08 y RN-09: Aplicacion y validacion de cupones de descuento (primera compra y mayores de 50 anos).
+// - RN-10: Acumulacion de 1 punto por cada $1 abonado para clientes autenticados.
+// - RN-12: Utilizacion de saldo de credito disponible por cancelaciones previas.
+// - RN-13 y RN-14: Emision de orden transaccional con codigo QR unico y codigo alfanumerico de contingencia.
 @Component({
   selector: 'app-checkout',
   imports: [FormsModule, RouterLink, DatePipe],
@@ -22,90 +29,92 @@ export class Checkout {
   readonly candyService = inject(CandyService);
   readonly cuponService = inject(CuponService);
 
-  // Atajos a los datos del carrito
+  // Atajos directos a la informacion del carrito en memoria
   readonly funcion = this.compraStore.funcion;
   readonly pelicula = this.compraStore.pelicula;
   readonly butacas = this.compraStore.butacas;
   readonly subtotalEntradas = this.compraStore.subtotalEntradas;
 
-  // Formulario del Comprador
+  // Formulario del comprador
   email = signal<string>('');
   nombreTitular = signal<string>('');
   dniTitular = signal<string>('');
-  fechaNacimiento = signal<string>(''); // Formato DD/MM/AAAA
+  fechaNacimiento = signal<string>(''); // Formato DD/MM/AAAA para calculo etario
 
-  // RF-04: Billetera virtual y saldo de crédito
+  // Billetera virtual y saldo de credito por cancelaciones (RN-12)
   saldoDisponible = signal<number>(0);
   usarSaldoCredito = signal<boolean>(false);
 
-  // RN-10: Puntos de fidelización acumulados
+  // Puntos de fidelizacion acumulados en la cuenta (RN-10)
   puntosActuales = signal<number>(0);
 
-  // Datos de tarjeta
+  // Datos simulados de tarjeta de credito / debito
   numeroTarjeta = signal<string>('');
   fechaVencimiento = signal<string>('');
   cvvTarjeta = signal<string>('');
 
-  // Método de Pago interactivo
+  // Selector interactivo de metodo de pago
   metodoPago = signal<'TARJETA' | 'MERCADOPAGO'>('TARJETA');
 
-  // Términos y condiciones (desmarcados por defecto)
+  // Terminos, condiciones y declaraciones juradas
   aceptaDbox = signal<boolean>(false);
   aceptaMenores = signal<boolean>(false);
   aceptaTerminos = signal<boolean>(false);
 
-  // Cupones de descuento
+  // Estado de aplicacion de cupones comerciales
   cuponInput = signal<string>('');
   cuponAplicado = signal<{ id: string; codigo: string; porcentaje: number } | null>(null);
   errorCupon = signal<string | null>(null);
   validandoCupon = signal<boolean>(false);
 
-  // Estado de procesamiento
+  // Estado de ejecucion de la transaccion
   procesandoPago = signal<boolean>(false);
   errorCheckout = signal<string | null>(null);
 
-  // Items de Candy Bar elegidos
+  // Items de confiteria seleccionados en el Candy Bar
   readonly itemsCandy = computed(() => {
     return this.compraStore.obtenerItemsCandyCompletos(this.candyService.productos());
   });
 
+  // Subtotal de confiteria
   readonly subtotalCandy = computed(() => {
     return this.compraStore.calcularSubtotalCandy(this.candyService.productos());
   });
 
+  // Subtotal consolidado antes de cupones y creditos
   readonly subtotalSinDescuento = computed(() => {
     return this.subtotalEntradas() + this.subtotalCandy();
   });
 
-  // Cálculo del descuento
+  // Monto bonificado por el cupon aplicado
   readonly montoDescuento = computed(() => {
     const cup = this.cuponAplicado();
     if (!cup) return 0;
     return Math.round((this.subtotalSinDescuento() * cup.porcentaje) / 100);
   });
 
-  // Total antes de aplicar crédito de billetera
+  // Total intermedio con descuento aplicado
   readonly totalConDescuento = computed(() => {
     return Math.max(0, this.subtotalSinDescuento() - this.montoDescuento());
   });
 
-  // Cuánto crédito se descuenta realmente (RF-04)
+  // Importe de saldo de credito a debitar de la billetera virtual
   readonly creditoADescontar = computed(() => {
     if (!this.usarSaldoCredito() || this.saldoDisponible() <= 0) return 0;
     return Math.min(this.totalConDescuento(), this.saldoDisponible());
   });
 
-  // Saldo restante final a abonar con tarjeta o Mercado Pago
+  // Monto final neto a abonar por pasarela
   readonly totalFinal = computed(() => {
     return Math.max(0, this.totalConDescuento() - this.creditoADescontar());
   });
 
-  // RN-10: Puntos de fidelización generados por la compra (1 peso = 1 punto)
+  // Puntos de fidelizacion que acreditara esta compra (1 peso abonado = 1 punto) (RN-10)
   readonly puntosAEstePedido = computed(() => {
     return Math.round(this.totalConDescuento());
   });
 
-  // Auto-formateo de Fecha de Nacimiento en formato DD/MM/AAAA
+  // Formatea interactivamente la fecha de nacimiento ingresada como DD/MM/AAAA
   formatearFechaNacimiento(event: Event): void {
     const input = event.target as HTMLInputElement;
     let val = input.value.replace(/\D/g, '');
@@ -121,7 +130,7 @@ export class Checkout {
     this.fechaNacimiento.set(val);
   }
 
-  // RN-07: Cálculo de Edad del comprador a partir de DD/MM/AAAA
+  // Calcula reactivamente la edad en anos cumplidos del comprador (RN-07)
   readonly edadComprador = computed(() => {
     const fn = this.fechaNacimiento();
     if (!fn || fn.length !== 10) return null;
@@ -156,83 +165,72 @@ export class Checkout {
     return edad >= 0 && edad <= 120 ? edad : null;
   });
 
-  // RN-07: Validador de restricción etaria
+  // Bloqueo estricto por restriccion de edad segun clasificacion (RN-07)
   readonly bloqueoPorEdad = computed(() => {
     const p = this.pelicula();
     const edad = this.edadComprador();
     if (!p || edad === null) return null;
 
     if (p.clasificacion === '+13' && edad < 13) {
-      return 'La película es clasificación +13 y la edad declarada es menor. No es posible proceder con la compra.';
+      return 'La pelicula es clasificacion +13 y la edad declarada es menor. No es posible proceder con la compra.';
     }
     if (p.clasificacion === '+18' && edad < 18) {
-      return 'La película es clasificación +18 y la edad declarada es menor. Compra estrictamente prohibida.';
+      return 'La pelicula es clasificacion +18 y la edad declarada es menor. Compra estrictamente prohibida.';
     }
     return null;
   });
 
-  // Validación integral y estricta de todos los campos obligatorios
+  // Validador integral de todos los campos obligatorios del checkout
   readonly formularioValido = computed(() => {
-    // 1. Datos personales obligatorios
     const emailOk = this.email().trim().length > 3 && this.email().includes('@') && this.email().includes('.');
     const nombreOk = this.nombreTitular().trim().length >= 3;
-    const dniOk = this.dniTitular().trim().length >= 7; // DNI argentino de 7 u 8 dígitos
+    const dniOk = this.dniTitular().trim().length >= 7;
 
-    if (!emailOk || !nombreOk || !dniOk) {
-      return false;
+    const fn = this.fechaNacimiento().trim();
+    const fechaOk = fn.length === 10 && this.edadComprador() !== null;
+    const edadSinBloqueo = this.bloqueoPorEdad() === null;
+
+    const esSoloCandy = !this.funcion() || this.butacas().length === 0;
+    const terminoMenoresOk = esSoloCandy || this.pelicula()?.clasificacion === 'ATP' || this.aceptaMenores();
+    const terminosGeneralesOk = this.aceptaTerminos();
+
+    let pagoOk = false;
+    if (this.totalFinal() === 0) {
+      pagoOk = true;
+    } else if (this.metodoPago() === 'MERCADOPAGO') {
+      pagoOk = true;
+    } else {
+      const numClean = this.numeroTarjeta().replace(/\s/g, '');
+      const numOk = numClean.length >= 15 && numClean.length <= 16;
+      const vencOk = this.fechaVencimiento().length === 5;
+      const cvvOk = this.cvvTarjeta().length >= 3;
+      pagoOk = numOk && vencOk && cvvOk;
     }
 
-    // 2. Fecha de nacimiento y control de edad
-    if (this.edadComprador() === null || this.bloqueoPorEdad() !== null) {
-      return false;
-    }
-
-    // 3. Términos y condiciones obligatorios
-    if (!this.aceptaTerminos()) {
-      return false;
-    }
-
-    // 4. Validación de campos según método de pago seleccionado (solo si queda saldo a pagar)
-    if (this.totalFinal() > 0 && this.metodoPago() === 'TARJETA') {
-      const numTarjetaClean = this.numeroTarjeta().replace(/\s/g, '');
-      if (numTarjetaClean.length < 15) return false;
-      if (this.fechaVencimiento().length !== 5) return false;
-      if (this.cvvTarjeta().length < 3) return false;
-    }
-
-    return true;
+    return emailOk && nombreOk && dniOk && fechaOk && edadSinBloqueo && terminoMenoresOk && terminosGeneralesOk && pagoOk;
   });
 
   constructor() {
-    const tieneEntradas = !!this.funcion() && this.butacas().length > 0;
-    const tieneCandy = Object.keys(this.compraStore.cantidadesCandy()).length > 0;
-    if (!tieneEntradas && !tieneCandy) {
-      this.router.navigate(['/']);
-      return;
-    }
-    const user = this.authService.usuario();
-    if (user) {
-      if (user.email) this.email.set(user.email);
-      const nombre = user.user_metadata?.['nombre_completo'];
-      if (nombre) this.nombreTitular.set(nombre);
-      this.cargarSaldoUsuario(user.id);
-    }
+    this.precargarDatosUsuario();
   }
 
-  async cargarSaldoUsuario(userId: string) {
+  // Autocompleta datos del perfil si el usuario ya esta logueado
+  private async precargarDatosUsuario(): Promise<void> {
+    const user = this.authService.usuario();
+    if (!user) return;
+
+    this.email.set(user.email || '');
+
     const { data } = await this.supabase
       .from('usuarios')
-      .select('saldo_credito, puntos_fidelidad, fecha_nacimiento, nombre, apellido')
-      .eq('id', userId)
-      .single();
+      .select('nombre, apellido, fecha_nacimiento, saldo_credito, puntos_fidelidad')
+      .eq('id', user.id)
+      .maybeSingle();
 
     if (data) {
-      if (data.saldo_credito > 0) {
-        this.saldoDisponible.set(data.saldo_credito);
-      }
-      if (data.puntos_fidelidad) {
-        this.puntosActuales.set(data.puntos_fidelidad);
-      }
+      this.saldoDisponible.set(Number(data.saldo_credito || 0));
+      this.puntosActuales.set(Number(data.puntos_fidelidad || 0));
+
       if (data.fecha_nacimiento && !this.fechaNacimiento()) {
         const partes = data.fecha_nacimiento.split('-');
         if (partes.length === 3) {
@@ -247,7 +245,7 @@ export class Checkout {
     }
   }
 
-  // Auto-formateo de fecha de vencimiento MM/AA
+  // Autoformatea el vencimiento MM/AA
   formatearVencimiento(event: Event): void {
     const input = event.target as HTMLInputElement;
     let val = input.value.replace(/\D/g, '');
@@ -260,7 +258,7 @@ export class Checkout {
     this.fechaVencimiento.set(val);
   }
 
-  // Auto-formateo de número de tarjeta en bloques de 4
+  // Autoformatea el numero de tarjeta en bloques de 4 digitos
   formatearTarjeta(event: Event): void {
     const input = event.target as HTMLInputElement;
     let val = input.value.replace(/\D/g, '').substring(0, 16);
@@ -269,7 +267,7 @@ export class Checkout {
     this.numeroTarjeta.set(val);
   }
 
-  // Filtro estricto para solo números en DNI o CVV
+  // Filtra la entrada permitiendo unicamente caracteres numericos
   filtrarSoloNumeros(event: Event, tipo: 'dniTitular' | 'cvvTarjeta'): void {
     const input = event.target as HTMLInputElement;
     const val = input.value.replace(/\D/g, '');
@@ -281,11 +279,10 @@ export class Checkout {
     }
   }
 
-  // RN-08 y RN-09: Cupones de descuento validados contra Supabase
+  // Aplica y valida un cupon comercial contra Supabase (RN-08, RN-09)
   async aplicarCupon(): Promise<void> {
     this.errorCupon.set(null);
     const cod = this.cuponInput().trim().toUpperCase();
-
     if (!cod) return;
 
     this.validandoCupon.set(true);
@@ -304,23 +301,26 @@ export class Checkout {
         });
       } else {
         this.cuponAplicado.set(null);
-        this.errorCupon.set(res.mensajeError || 'Código de cupón inexistente o inactivo.');
+        this.errorCupon.set(res.mensajeError || 'Codigo de cupon inexistente o inactivo.');
       }
     } catch (e) {
       console.error(e);
-      this.errorCupon.set('Error al validar cupón. Por favor intentá nuevamente.');
+      this.errorCupon.set('Error al validar cupon. Por favor intenta nuevamente.');
     } finally {
       this.validandoCupon.set(false);
     }
   }
 
+  // Remueve el cupon aplicado
   quitarCupon(): void {
     this.cuponAplicado.set(null);
     this.cuponInput.set('');
     this.errorCupon.set(null);
   }
 
-  // RN-14: Simulación de Pago y creación de orden
+  // Ejecuta la transaccion atomica de compra (RN-14)
+  // Inserta la orden, persiste butacas en items_entrada, candy en items_candy,
+  // descuenta credito virtual, acredita puntos (RN-10) y emite el QR (RN-13)
   async procesarCompra(): Promise<void> {
     if (!this.formularioValido() || this.procesandoPago()) {
       return;
@@ -341,11 +341,11 @@ export class Checkout {
         .insert({
           usuario_id: this.authService.usuario()?.id ?? null,
           email_contacto: this.email(),
-          pelicula_titulo: this.pelicula()?.titulo || 'Candy Bar (Solo Confitería)',
+          pelicula_titulo: this.pelicula()?.titulo || 'Candy Bar (Solo Confiteria)',
           funcion_horario: this.funcion() 
             ? `${this.funcion()?.formato || '2D'} ${this.funcion()?.idioma || 'CASTELLANO'}`
             : 'Retiro en Mostrador',
-          butacas_texto: this.butacas().length > 0 ? this.butacas().map(b => b.codigo).join(', ') : 'Solo Confitería',
+          butacas_texto: this.butacas().length > 0 ? this.butacas().map(b => b.codigo).join(', ') : 'Solo Confiteria',
           total: this.totalFinal() + this.creditoADescontar(),
           descuento_aplicado: this.montoDescuento(),
           credito_usado: this.creditoADescontar(),
@@ -363,7 +363,7 @@ export class Checkout {
         console.warn('Simulando guardado local por fallo en Supabase:', errOrden);
       }
 
-      // 1. Persistir las butacas compradas en items_entrada (RF-14, RF-15)
+      // 1. Persistir las butacas compradas en items_entrada
       if (ordenCreada?.id && this.funcion()?.id && this.butacas().length > 0) {
         let mapIds = new Map<string, string>();
         const faltantes = this.butacas().some(b => !b.id);
@@ -394,7 +394,7 @@ export class Checkout {
         }
       }
 
-      // 2. Persistir los items de Candy Bar en items_candy
+      // 2. Persistir los articulos de Candy Bar en items_candy
       if (ordenCreada?.id && this.itemsCandy().length > 0) {
         const itemsCandyDb = this.itemsCandy().map(item => ({
           orden_id: ordenCreada.id,
@@ -407,7 +407,7 @@ export class Checkout {
         if (errCandy) console.error('Error guardando items_candy:', errCandy);
       }
 
-      // Si el usuario está registrado: actualizar crédito usado y acreditar puntos de fidelización (RN-10)
+      // 3. Si el usuario esta registrado: debitar credito usado y acreditar puntos (RN-10)
       if (this.authService.usuario()) {
         const puntosGanados = this.puntosAEstePedido();
         const nuevosPuntos = (this.puntosActuales() || 0) + puntosGanados;
@@ -428,6 +428,7 @@ export class Checkout {
         this.authService.refrescarPuntos();
       }
 
+      // 4. Construir objeto de orden confirmada para el comprobante
       const ordenFinal: OrdenConfirmada = {
         ordenId: ordenCreada?.id || `ORD-${Date.now()}`,
         email: this.email(),
@@ -451,7 +452,7 @@ export class Checkout {
 
       this.router.navigate(['/confirmacion']);
     } catch (err: any) {
-      this.errorCheckout.set('Ocurrió un error al procesar el pago. Por favor intentá nuevamente.');
+      this.errorCheckout.set('Ocurrio un error al procesar el pago. Por favor intenta nuevamente.');
       console.error(err);
     } finally {
       this.procesandoPago.set(false);

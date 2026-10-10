@@ -2,18 +2,16 @@ import { Injectable, inject, signal } from '@angular/core';
 import { SupabaseService } from './supabase';
 import { AuthService } from './auth';
 
-/**
- * Item de confiteria desglosado para verificacion de entrega por personal de mostrador.
- */
+//para verificacion de entrega por personal de mostrador
 export interface ItemCandyValidacion {
   nombre_item: string;
   cantidad: number;
   subtotal: number;
 }
 
-/**
- * Modelo de datos unificado para la terminal de escaneo de acceso y retiro.
- * Soporta ordenes de compra comerciales y vouchers de fidelizacion.
+/*
+ Modelo de datos unificado para la terminal de escaneo de acceso y retiro.
+ Soporta ordenes de compra comerciales y vouchers de fidelizacion.
  */
 export interface OrdenValidacionUI {
   id: string;

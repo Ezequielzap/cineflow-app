@@ -6,40 +6,25 @@ import QRCode from 'qrcode';
  * Parametros requeridos para la composicion y renderizado del ticket oficial en PDF.
  */
 export interface DatosTicketPdf {
-  /** Codigo alfanumerico manual para contingencia en terminales */
   codigoManual: string;
-  /** Cadena que codifica el contenido del codigo QR oficial */
   qrCode: string;
-  /** Titulo de la pelicula proyectada */
   peliculaTitulo: string;
-  /** Formato e idioma de la funcion (ej. 3D • Castellano) */
   formatoIdioma?: string;
-  /** Nombre de la sala fisica */
   salaNombre?: string;
-  /** Horario y fecha de la funcion */
   fechaHoraFuncion?: string;
-  /** Asientos reservados (ej. Fila D: 12, 13) */
   butacasTexto?: string;
-  /** Detalle consolidado de productos de Candy Bar */
   candyItemsTexto?: string;
-  /** Monto final neto abonado en ARS */
   totalPagado: number;
-  /** Importe bonificado por cupones comerciales */
   descuento?: number;
-  /** Nombre del titular de la compra */
   nombreTitular?: string;
-  /** Correo electronico del titular */
   email?: string;
-  /** Fecha y hora de emision de la orden */
   fechaCompra?: string;
-  /** Clasificacion de edad (ATP, +13, +18) para impresion de advertencia legal (RN-07) */
   clasificacion?: string;
 }
 
 /**
- * Servicio encargado de la generacion y descarga del comprobante oficial de acceso en formato PDF.
- * Genera un documento A5 vertical con codigo QR vectorial incrustado, desglose financiero
- * y la leyenda obligatoria de RN-07 ("El menor debe ingresar acompanado por un adulto").
+ Servicio encargado de la generacion y descarga del comprobante oficial de acceso en formato PDF.
+ Genera un documento A5 vertical con codigo QR vectorial incrustado, desglose financiero
  */
 @Injectable({
   providedIn: 'root'

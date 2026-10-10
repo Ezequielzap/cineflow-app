@@ -9,18 +9,18 @@ import { CompraStore } from '../../core/services/compra.store';
 import { SupabaseService } from '../../core/services/supabase';
 import { RealtimeChannel } from '@supabase/supabase-js';
 
-// Define cómo vamos a representar una butaca dentro de la interfaz.
+// Representacion de una butaca en la interfaz grafica del mapa
 export interface ButacaUI {
-  id?: string;             // UUID en Supabase
-  codigo: string;          // Ej: "H-12"
-  fila: string;            // "A".."T"
-  columna: number;         // 1..28
+  id?: string;
+  codigo: string;
+  fila: string;
+  columna: number;
   tipo: 'ESTANDAR' | 'ACCESIBLE' | 'VIP';
   precioAdicional: number;
   ocupada: boolean;
 }
 
-// Esto representa una fila completa de la sala.
+// Representacion de una fila completa de la sala dividida en 3 bloques
 export interface FilaSalaUI {
   letra: string;
   tipoFila: 'ESTANDAR' | 'ACCESIBLE' | 'VIP';
@@ -29,6 +29,13 @@ export interface FilaSalaUI {
   bloqueDer: ButacaUI[];
 }
 
+// Componente interactivo del mapa de sala y seleccion de butacas.
+// Implementa:
+// - RN-01: 20 filas (A a T) con division en 3 bloques (4 izq, 20 centro, 4 der).
+// - RN-02: Filas J y K adaptadas para personas con discapacidad (14 asientos por fila).
+// - RN-03: Ultimas 3 filas (R, S, T) con categoria VIP, tarifa diferencial y confirmacion.
+// - RN-04: Algoritmo validador de butacas contiguas y bloqueo de asiento huerfano.
+// - Supabase Realtime: Sincronizacion en vivo por WebSockets de asientos ocupados.
 @Component({
   imports: [RouterLink, DatePipe],
   selector: 'app-sala-butacas',
@@ -36,7 +43,7 @@ export interface FilaSalaUI {
   templateUrl: './sala-butacas.html',
 })
 export class SalaButacas implements OnDestroy {
-  // Input automático de la ruta '/butacas/:funcionId'
+  // Parametro de ruta con el ID de la funcion
   funcionId = input.required<string>();
 
   private readonly router = inject(Router);
@@ -48,25 +55,25 @@ export class SalaButacas implements OnDestroy {
   private canalRealtime: RealtimeChannel | null = null;
   private mapaButacasDb = new Map<string, string>(); // 'Fila-Col' => id UUID
 
-  // Guarda la función actual.
+  // Signal con la funcion actual cargada
   readonly funcion = signal<Funcion | null>(null);
 
-  // Guarda la película correspondiente.
+  // Signal con la pelicula proyectada
   readonly pelicula = signal<Pelicula | null>(null);
 
-  // Indica si todavía estamos cargando información.
+  // Estado de carga inicial
   readonly cargando = signal<boolean>(true);
 
-  // Mapa de filas y butacas
+  // Estructura completa de filas y butacas de la sala
   readonly filas = signal<FilaSalaUI[]>([]);
 
-  // Butacas elegidas por el usuario
+  // Array de butacas seleccionadas actualmente por el usuario
   readonly seleccionadas = signal<ButacaUI[]>([]);
 
-  // Mensaje de error si se rompe la regla de asiento huérfano
+  // Mensaje de advertencia si la seleccion infringe la regla de asiento huerfano (RN-04)
   readonly errorHuerfano = signal<string | null>(null);
 
-  // Cálculo del total acumulado con computed()
+  // Calculo reactivo del total monetario segun tarifa base y recargos VIP (RN-03, RN-11)
   readonly precioTotal = computed(() => {
     const f = this.funcion();
     const p = this.pelicula();
@@ -76,7 +83,7 @@ export class SalaButacas implements OnDestroy {
     return this.seleccionadas().reduce((acum, b) => acum + base + b.precioAdicional, 0);
   });
 
-  // Alerta si seleccionó alguna butaca VIP (RN-03)
+  // Alerta si el usuario selecciono al menos una butaca VIP (RN-03)
   readonly tieneVipSeleccionada = computed(() => {
     return this.seleccionadas().some(b => b.tipo === 'VIP');
   });
@@ -87,28 +94,29 @@ export class SalaButacas implements OnDestroy {
       if (!id) return;
       this.cargando.set(true);
 
-      // 1. Cargar función y película
+      // 1. Cargar funcion y pelicula
       const f = await this.funcionService.obtenerPorId(id);
       this.funcion.set(f);
       if (f) {
         const p = this.peliculaStore.find(f.pelicula_id);
         this.pelicula.set(p || null);
-        // 2. Cargar catálogo de butacas específicas de esta sala
+        // 2. Mapear UUIDs de butacas en base de datos para esta sala fisica
         await this.cargarMapaButacas(f.sala_id);
       }
 
-      // 3. Consultar butacas ocupadas en Supabase para esta función (RF-14)
+      // 3. Consultar asientos actualmente reservados u ocupados en Supabase
       const ocupadasIds = await this.obtenerButacasOcupadas(id);
 
-      // 4. Generar la sala con su estado real de ocupación
+      // 4. Generar la distribucion fisica de la sala (RN-01, RN-02, RN-03)
       this.generarEstructuraSala(ocupadasIds);
       this.cargando.set(false);
 
-      // 5. Suscripción en tiempo real vía WebSocket (RF-15, RNF-07)
+      // 5. Suscribir al canal WebSockets para reflejar ocupaciones en vivo
       this.iniciarRealtime(id);
     });
   }
 
+  // Consulta los UUIDs de las butacas de la sala para mapear coordenadas fila-columna
   private async cargarMapaButacas(salaId: string): Promise<void> {
     this.mapaButacasDb.clear();
     const { data } = await this.supabaseService
@@ -122,6 +130,7 @@ export class SalaButacas implements OnDestroy {
     }
   }
 
+  // Obtiene los IDs de butacas reservadas en ordenes vigentes
   private async obtenerButacasOcupadas(funcionId: string): Promise<Set<string>> {
     const { data } = await this.supabaseService
       .from('items_entrada')
@@ -138,7 +147,7 @@ export class SalaButacas implements OnDestroy {
     return idsOcupadas;
   }
 
-  // Genera las 20 filas (A a la T) según las Reglas de Negocio
+  // Genera las 20 filas (A a T) aplicando sectores accesibles y VIP (RN-01, RN-02, RN-03)
   private generarEstructuraSala(ocupadasIds: Set<string>): void {
     const letrasFilas = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T'];
     const resultado: FilaSalaUI[] = [];
@@ -149,6 +158,7 @@ export class SalaButacas implements OnDestroy {
       const tipo: 'ESTANDAR' | 'ACCESIBLE' | 'VIP' = esAccesible ? 'ACCESIBLE' : (esVip ? 'VIP' : 'ESTANDAR');
       const adicional = esVip ? 1500 : 0;
       
+      // Filas J y K son adaptadas para movilidad reducida con capacidad de 14 butacas (RN-02)
       if (esAccesible) {
         resultado.push({
           letra,
@@ -158,6 +168,7 @@ export class SalaButacas implements OnDestroy {
           bloqueDer: this.crearBloque(letra, 13, 14, tipo, adicional, ocupadasIds),
         });
       } else {
+        // Filas estandar y VIP con 28 butacas (4 izq, 20 centro, 4 der) segun RN-01 y RN-03
         resultado.push({
           letra,
           tipoFila: tipo,
@@ -170,6 +181,7 @@ export class SalaButacas implements OnDestroy {
     this.filas.set(resultado);
   }
 
+  // Crea el array de butacas para un bloque especifico
   private crearBloque(
     fila: string,
     colInicio: number,
@@ -197,6 +209,7 @@ export class SalaButacas implements OnDestroy {
     return bloque;
   }
 
+  // Suscribe al canal Realtime para recibir bloqueos de butacas en tiempo real
   private iniciarRealtime(funcionId: string): void {
     if (this.canalRealtime) {
       this.canalRealtime.unsubscribe();
@@ -226,6 +239,7 @@ export class SalaButacas implements OnDestroy {
     }
   }
 
+  // Sincroniza la ocupacion en la vista cuando otro cliente realiza una compra
   private async refrescarOcupacion(funcionId: string): Promise<void> {
     const ocupadasIds = await this.obtenerButacasOcupadas(funcionId);
     this.filas.update(filasActuales => {
@@ -237,7 +251,7 @@ export class SalaButacas implements OnDestroy {
       }));
     });
 
-    // Deseleccionar si otra compra concurrente ocupó alguna seleccionada
+    // Deseleccionar si otra compra concurrente ocupo alguna butaca que tenia marcada
     this.seleccionadas.update(sel => sel.filter(b => !b.id || !ocupadasIds.has(b.id)));
   }
 
@@ -248,57 +262,52 @@ export class SalaButacas implements OnDestroy {
     }
   }
 
-  // Toggle de selección al tocar una butaca
+  // Alterna la seleccion de una butaca y ejecuta el validador de butacas contiguas
   seleccionarButaca(butaca: ButacaUI): void {
-    //Si ya está ocupada:No hacemos nada.
     if (butaca.ocupada) return;
     const actual = this.seleccionadas();
     const yaElegida = actual.some(b => b.codigo === butaca.codigo);
     let nuevaSeleccion: ButacaUI[];
-    //¿Esta butaca ya estaba seleccionada?
+
     if (yaElegida) {
-      //si no esta seleccionada la agregamos
       nuevaSeleccion = actual.filter(b => b.codigo !== butaca.codigo);
     } else {
       nuevaSeleccion = [...actual, butaca];
     }
-    //actualizamos la signal.
     this.seleccionadas.set(nuevaSeleccion);
-    //verificamos que la selección sea válida.
     this.validarReglaAsientoHuerfano(nuevaSeleccion);
   }
-  //"¿Esta butaca está seleccionada?"
-  //Esto seguramente lo usamos en el HTML para cambiar visualmente una butaca seleccionada
+
+  // Comprueba si una butaca se encuentra marcada en la seleccion activa
   estaSeleccionada(codigo: string): boolean {
     return this.seleccionadas().some(b => b.codigo === codigo);
   }
 
-  // RN-04: Validador de Butacas Contiguas y Asiento Huérfano
+  // Validador de butacas contiguas y asiento huerfano (RN-04)
+  // Impide que una seleccion deje un unico asiento libre aislado entre ocupados o contra el extremo
   private validarReglaAsientoHuerfano(seleccion: ButacaUI[]): void {
-    //limpia cualquier error anterior.
     this.errorHuerfano.set(null);
-    //Si no hay selección, no hay nada que validar.
     if (seleccion.length === 0) return;
-    // Agrupamos la selección por fila
-    //Después obtiene las filas afectadas:
+
     const filasAfectadas = new Set(seleccion.map(b => b.fila));
     for (const fLetra of filasAfectadas) {
       const filaObj = this.filas().find(f => f.letra === fLetra);
       if (!filaObj) continue;
-      // Evaluamos cada bloque (izq, centro, der) por separado ya que están separados por pasillos
+
+      // Evaluamos cada bloque (izq, centro, der) por separado ya que estan divididos por pasillos
       for (const bloque of [filaObj.bloqueIzq, filaObj.bloqueCentro, filaObj.bloqueDer]) {
         if (bloque.length < 3) continue;
-        // Representación de ocupación (0 = libre, 1 = ocupado/seleccionado)
+
+        // Vector de ocupacion: 1 = ocupado o seleccionado, 0 = libre
         const estado = bloque.map(b => (b.ocupada || seleccion.some(s => s.codigo === b.codigo)) ? 1 : 0);
         for (let i = 0; i < estado.length; i++) {
-          // Si encontramos un asiento libre aislado (de ancho 1)
           if (estado[i] === 0) {
             const librePorIzquierda = (i === 0) || (estado[i - 1] === 1);
             const librePorDerecha = (i === estado.length - 1) || (estado[i + 1] === 1);
             if (librePorIzquierda && librePorDerecha) {
               const tieneSeleccionEnEsteBloque = bloque.some(b => seleccion.some(s => s.codigo === b.codigo));
               if (tieneSeleccionEnEsteBloque) {
-                this.errorHuerfano.set(`No podés dejar un único asiento libre solitario en la Fila ${fLetra}. Por favor elegí asientos contiguos.`);
+                this.errorHuerfano.set(`No podes dejar un unico asiento libre solitario en la Fila ${fLetra}. Por favor elegi asientos contiguos.`);
                 return;
               }
             }
@@ -308,50 +317,10 @@ export class SalaButacas implements OnDestroy {
     }
   }
 
-  // Continuar hacia el Candy Bar
+  // Almacena la seleccion en el CompraStore y avanza hacia la confiteria
   continuarAlCandy(): void {
     if (this.seleccionadas().length === 0 || this.errorHuerfano() || !this.funcion() || !this.pelicula()) return;
-    // Guardamos la función, la película y las butacas en el Carrito
     this.compraStore.iniciarCompra(this.funcion()!, this.pelicula()!, this.seleccionadas());
-    // Navegamos al Candy Bar
     this.router.navigate(['/candy']);
   }
 }
-
-
-/*
-SalaButacas
-│
-├── funcionId
-│     └── recibe el ID desde la URL
-│
-├── FuncionService
-│     └── busca la función
-│
-├── PeliculaStore
-│     └── busca la película
-│
-├── filas
-│     └── contiene las 20 filas y sus butacas
-│
-├── seleccionadas
-│     └── contiene las butacas elegidas
-│
-├── precioTotal
-│     └── calcula cuánto debe pagar
-│
-├── tieneVipSeleccionada
-│     └── detecta si eligió VIP
-│
-├── generarEstructuraSala()
-│     └── crea filas y butacas
-│
-├── seleccionarButaca()
-│     └── agrega/quita butacas
-│
-├── validarReglaAsientoHuerfano()
-│     └── controla la regla de contigüidad
-│
-└── continuarAlCandy()
-      └── valida y continúa al siguiente paso
-*/

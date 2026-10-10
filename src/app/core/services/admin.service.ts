@@ -1,10 +1,10 @@
+//Servicio central para el modulo de Administracion General y Panel Ejecutivo (`/admin`)
+
 import { Injectable, inject, signal } from '@angular/core';
 import { SupabaseService } from './supabase';
 import { AuthService } from './auth';
 
-/**
- * Entidad de pelicula adaptada para la gestion y administracion en formularios.
- */
+//pelicula adaptada para la gestion y administracion en formularios
 export interface PeliculaAdmin {
   id: string;
   titulo: string;
@@ -21,9 +21,7 @@ export interface PeliculaAdmin {
   activa: boolean;
 }
 
-/**
- * Entidad de funcion cinematografica desnormalizada para visualizacion y gestion administrativa.
- */
+//funcion cinematografica desnormalizada para visualizacion y gestion administrativa
 export interface FuncionAdmin {
   id: string;
   pelicula_id: string;
@@ -38,9 +36,7 @@ export interface FuncionAdmin {
   sala_nombre?: string;
 }
 
-/**
- * Entidad que modela una sala fisica del complejo.
- */
+//modela una sala fisica del complejo
 export interface SalaAdmin {
   id: string;
   nombre: string;
@@ -48,9 +44,7 @@ export interface SalaAdmin {
   activa: boolean;
 }
 
-/**
- * Entidad para administracion de productos de confiteria y combos.
- */
+//para administracion de productos de confiteria y combos
 export interface ProductoCandyAdmin {
   id: string;
   nombre: string;
@@ -62,9 +56,7 @@ export interface ProductoCandyAdmin {
   activo: boolean;
 }
 
-/**
- * Entidad para creacion y mantenimiento de cupones comerciales.
- */
+//para creacion y mantenimiento de cupones comerciales
 export interface CuponAdmin {
   id: string;
   codigo: string;
@@ -73,9 +65,7 @@ export interface CuponAdmin {
   activo: boolean;
 }
 
-/**
- * Metricas consolidadas de facturacion y rankings de consumo para el Panel Ejecutivo.
- */
+//Metricas consolidadas de facturacion y rankings de consumo para el Panel Ejecutivo
 export interface MetricasAdmin {
   periodo: 'TOTAL' | 'MENSUAL' | 'SEMANAL';
   totalRecaudado: number;
@@ -86,9 +76,7 @@ export interface MetricasAdmin {
   rankingCandy: { nombre: string; cantidad: number; total: number }[];
 }
 
-/**
- * Registro de bitacora inmutable de auditoria administrativa (RN-15).
- */
+//Registro de bitacora inmutable de auditoria administrativa (RN-15)
 export interface LogAuditoria {
   id: string;
   usuario_id?: string | null;
@@ -98,15 +86,6 @@ export interface LogAuditoria {
   fecha_hora: string;
 }
 
-/**
- * Servicio central para el modulo de Administracion General y Panel Ejecutivo (`/admin`).
- * Centraliza la logica gerencial:
- * - Buffer de 30 min entre funciones en la misma sala (RN-05).
- * - Asignacion automatica de salas sin solapamientos (RN-06).
- * - Programacion recurrente de funciones por patron de dias.
- * - Bitacora inmutable de auditoria (RN-15).
- * - Calculo de metricas financieras y rankings de recaudacion.
- */
 @Injectable({
   providedIn: 'root'
 })

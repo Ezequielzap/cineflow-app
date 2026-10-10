@@ -6,6 +6,10 @@ import { RecompensaService } from '../../core/services/recompensa';
 import { Recompensa, CanjeRecompensa } from '../../core/models/recompensa.model';
 import QRCode from 'qrcode';
 
+// Componente del Centro de Recompensas y Fidelizacion (RN-10).
+// Permite a los clientes registrados explorar el catalogo de premios,
+// consultar los puntos requeridos, canjear beneficios emitiendo un voucher con QR
+// y revisar su historial de canjes anteriores.
 @Component({
   selector: 'app-recompensas',
   standalone: true,
@@ -17,13 +21,14 @@ export class Recompensas implements OnInit {
   readonly authService = inject(AuthService);
   readonly recompensaService = inject(RecompensaService);
 
+  // Pestana activa: catalogo de premios o historial de canjes
   readonly tabActivo = signal<'PREMIOS' | 'HISTORIAL'>('PREMIOS');
 
-  // Modal de confirmación de canje
+  // Modal de confirmacion de canje
   readonly recompensaAConfirmar = signal<Recompensa | null>(null);
   readonly procesandoCanje = signal<boolean>(false);
 
-  // Modal de voucher obtenido tras el canje
+  // Modal del voucher generado exitosamente tras el canje
   readonly voucherGenerado = signal<{
     recompensa: Recompensa;
     codigoVoucher: string;
@@ -31,7 +36,7 @@ export class Recompensas implements OnInit {
     fecha: string;
   } | null>(null);
 
-  // Modal para ver QR de un canje del historial
+  // Modal para inspeccionar el QR de un canje previo en el historial
   readonly qrHistorialSeleccionado = signal<{
     tipo: string;
     fecha: string;
@@ -55,38 +60,46 @@ export class Recompensas implements OnInit {
     }
   }
 
+  // Alterna entre la pestana de premios y la de historial
   setTab(tab: 'PREMIOS' | 'HISTORIAL'): void {
     this.tabActivo.set(tab);
     this.mensajeExito.set(null);
     this.mensajeError.set(null);
   }
 
+  // Devuelve los puntos requeridos para el beneficio
   obtenerCostoPuntos(rec: Recompensa): number {
     return rec.puntos_requeridos || rec.costo_puntos || 0;
   }
 
+  // Calcula cuantos puntos le faltan al usuario para alcanzar la recompensa
   puntosFaltantes(rec: Recompensa): number {
     return Math.max(0, this.obtenerCostoPuntos(rec) - this.authService.puntosFidelidad());
   }
 
+  // Calcula el saldo proyectado de puntos si realiza el canje
   nuevoSaldoRestante(rec: Recompensa): number {
     return Math.max(0, this.authService.puntosFidelidad() - this.obtenerCostoPuntos(rec));
   }
 
+  // Comprueba si el usuario tiene saldo suficiente para canjear
   puedeCanjear(rec: Recompensa): boolean {
     return this.authService.puntosFidelidad() >= this.obtenerCostoPuntos(rec);
   }
 
+  // Abre el modal de confirmacion previa al canje
   abrirConfirmacion(rec: Recompensa): void {
     this.mensajeExito.set(null);
     this.mensajeError.set(null);
     this.recompensaAConfirmar.set(rec);
   }
 
+  // Cierra el modal de confirmacion
   cerrarConfirmacion(): void {
     this.recompensaAConfirmar.set(null);
   }
 
+  // Ejecuta el debito de puntos y emision del voucher de recompensa (RN-10)
   async confirmarCanje(): Promise<void> {
     const rec = this.recompensaAConfirmar();
     if (!rec || this.procesandoCanje()) return;
@@ -125,10 +138,12 @@ export class Recompensas implements OnInit {
     }
   }
 
+  // Cierra el modal de voucher obtenido
   cerrarModalVoucher(): void {
     this.voucherGenerado.set(null);
   }
 
+  // Muestra el QR de un canje historico para presentar en boleteria o candy
   async verQrHistorial(canje: CanjeRecompensa): Promise<void> {
     const token = `CANJE-${canje.id.substring(0, 8).toUpperCase()}`;
     try {
@@ -154,6 +169,7 @@ export class Recompensas implements OnInit {
     }
   }
 
+  // Cierra el modal de visualizacion de QR historico
   cerrarModalHistorial(): void {
     this.qrHistorialSeleccionado.set(null);
   }

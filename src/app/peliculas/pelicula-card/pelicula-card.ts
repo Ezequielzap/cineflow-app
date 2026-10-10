@@ -1,21 +1,25 @@
-import { Component,input,output } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { Pelicula } from '../../core/models/pelicula.model';
 
+// Componente visual reutilizable para la tarjeta de pelicula en cartelera.
+// Muestra el poster, titulo, clasificacion, generos y cucarda de Top 3 o preventa.
 @Component({
   imports: [],
   selector: 'app-pelicula-card',
   styleUrl: './pelicula-card.css',
   templateUrl: './pelicula-card.html',
 })
-
 export class PeliculaCard {
-  // 1. Input obligatorio: la película a mostrar
+  // Input obligatorio con los datos de la pelicula a renderizar
   pelicula = input.required<Pelicula>();
-  // 2. Input opcional: si es del Top 3 para ponerle la cucarda roja
+
+  // Input opcional que indica si pertenece al Top 3 de mas taquilleras
   esTop = input<boolean>(false);
-  // 3. Output: avisa al componente padre cuando el usuario hace clic en la película
+
+  // Evento que notifica al componente padre cuando el usuario hace clic en la tarjeta
   seleccionada = output<Pelicula>();
-  // Método que dispara el evento
+
+  // Emite el evento con la pelicula elegida
   verDetalle(): void {
     this.seleccionada.emit(this.pelicula());
   }

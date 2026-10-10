@@ -13,15 +13,15 @@ export class CandyService {
   /** Inyeccion del cliente de Supabase */
   private readonly supabase = inject(SupabaseService);
 
-  /** Signal reactiva que mantiene los productos disponibles del Candy Bar */
+  //Signal reactiva que mantiene los productos disponibles del Candy Bar
   readonly productos = signal<ProductoCandy[]>([]);
 
-  /** Signal de estado que indica si la carga de articulos esta en curso */
+  //Signal de estado que indica si la carga de articulos esta en curso
   readonly cargando = signal<boolean>(false);
 
-  /**
-   * Consulta en Supabase todos los articulos activos de la tabla `productos_candy`,
-   * ordenados descendentemente por precio, y actualiza la signal `productos`.
+  /*
+   Consulta en Supabase todos los articulos activos de la tabla `productos_candy`,
+   ordenados descendentemente por precio, y actualiza la signal `productos`.
    */
   async cargarProductos(): Promise<void> {
     this.cargando.set(true);

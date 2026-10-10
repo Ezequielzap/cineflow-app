@@ -1,3 +1,5 @@
+//Servicio Singleton central para la instancia de SupabaseClient, queries de tablas y canales WebSockets (Realtime).
+
 import { Injectable } from '@angular/core';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '../../../environments/environment';
@@ -11,13 +13,14 @@ import { environment } from '../../../environments/environment';
   providedIn: 'root',
 })
 export class SupabaseService {
-  /** Instancia privada que mantiene la conexion activa con Supabase */
+
+  //Instancia privada que mantiene la conexion activa con Supabase
   private clientInstance: SupabaseClient;
 
-  /**
-   * Inicializa la conexion con Supabase utilizando `supabaseUrl` y `supabaseAnonKey`.
-   * Se ejecuta una unica vez al instanciarse el servicio.
-   */
+  /*
+   Inicializa la conexion con Supabase utilizando `supabaseUrl` y `supabaseAnonKey`.
+   Se ejecuta una unica vez al instanciarse el servicio.
+  */
   constructor() {
     this.clientInstance = createClient(
       environment.supabaseUrl,
@@ -26,16 +29,14 @@ export class SupabaseService {
   }
 
   /**
-   * Proporciona acceso directo a la instancia completa del cliente de Supabase.
-   * @returns La instancia de `SupabaseClient`.
+   Proporciona acceso directo a la instancia completa del cliente de Supabase.
+   @returns La instancia de `SupabaseClient`.
    */
   get cliente(): SupabaseClient {
     return this.clientInstance;
   }
 
-  /**
-   * Acceso al modulo de autenticacion de Supabase (registro, inicio de sesion, OAuth, JWT).
-   */
+  //Acceso al modulo de autenticacion de Supabase (registro, inicio de sesion, OAuth, JWT)
   get auth() {
     return this.clientInstance.auth;
   }

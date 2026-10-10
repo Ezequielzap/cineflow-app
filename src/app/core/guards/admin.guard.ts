@@ -1,3 +1,5 @@
+//Protege /admin autorizando de forma estricta únicamente al rol ADMIN.
+
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth';

@@ -6,6 +6,9 @@ import { AuthService } from '../../core/services/auth';
 import { TicketPdfService } from '../../core/services/ticket-pdf';
 import QRCode from 'qrcode';
 
+// Componente de Confirmacion de Orden y Emision de Comprobante.
+// Muestra el resumen de la compra, genera el codigo QR interactivo (RN-13)
+// y permite copiar el codigo manual o descargar el ticket oficial en formato PDF.
 @Component({
   selector: 'app-confirmacion',
   imports: [DatePipe],
@@ -18,6 +21,7 @@ export class Confirmacion {
   private readonly authService = inject(AuthService);
   readonly ticketPdfService = inject(TicketPdfService);
 
+  // Orden confirmada recuperada de la signal o sessionStorage
   readonly orden = this.compraStore.ordenConfirmada;
   qrDataUrl = signal<string>('');
   copiado = signal<boolean>(false);
@@ -39,6 +43,7 @@ export class Confirmacion {
         return;
       }
 
+      // Generacion del QR Code vectorial a partir del token inmutable (RN-13)
       try {
         const qrUrl = await QRCode.toDataURL(o.qrCode, {
           width: 240,
@@ -55,6 +60,7 @@ export class Confirmacion {
     });
   }
 
+  // Copia el codigo manual alfanumerico al portapapeles
   async copiarCodigo(): Promise<void> {
     const o = this.orden();
     if (!o) return;
@@ -64,12 +70,12 @@ export class Confirmacion {
       this.copiado.set(true);
       setTimeout(() => this.copiado.set(false), 2500);
     } catch {
-      // Fallback si clipboard falla
       this.copiado.set(true);
       setTimeout(() => this.copiado.set(false), 2500);
     }
   }
 
+  // Genera y descarga el ticket oficial en formato PDF (jsPDF)
   async descargarPdf(): Promise<void> {
     const o = this.orden();
     if (!o || this.descargandoPdf()) return;
@@ -87,7 +93,7 @@ export class Confirmacion {
       await this.ticketPdfService.descargarTicketPdf({
         codigoManual: o.codigoManual,
         qrCode: o.qrCode,
-        peliculaTitulo: o.pelicula?.titulo || 'Candy Bar (Solo Confitería)',
+        peliculaTitulo: o.pelicula?.titulo || 'Candy Bar (Solo Confiteria)',
         formatoIdioma: o.funcion ? `${o.funcion.formato} • ${o.funcion.idioma}` : 'RETIRO EN MOSTRADOR',
         salaNombre: o.funcion?.sala?.nombre || 'Mostrador Candy Bar',
         fechaHoraFuncion: o.funcion?.fecha_hora_inicio,
@@ -107,6 +113,7 @@ export class Confirmacion {
     }
   }
 
+  // Limpia el estado de la sesion de compra y regresa a la cartelera
   volverACartelera(): void {
     this.compraStore.limpiarOrdenConfirmada();
     this.router.navigate(['/']);

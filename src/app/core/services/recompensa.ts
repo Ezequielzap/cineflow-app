@@ -12,16 +12,15 @@ import { Recompensa, CanjeRecompensa } from '../models/recompensa.model';
   providedIn: 'root'
 })
 export class RecompensaService {
-  /** Inyeccion del cliente de Supabase */
   private readonly supabase = inject(SupabaseService);
 
-  /** Inyeccion del servicio de autenticacion para consultar y actualizar saldos de puntos */
+  //Inyeccion del servicio de autenticacion para consultar y actualizar saldos de puntos
   private readonly authService = inject(AuthService);
 
-  /** Signal reactiva con las recompensas activas disponibles en el catalogo */
+  //Signal reactiva con las recompensas activas disponibles en el catalogo
   readonly recompensas = signal<Recompensa[]>([]);
 
-  /** Signal reactiva con el historial de canjes del usuario autenticado */
+  // Signal reactiva con el historial de canjes del usuario autenticado
   readonly misCanjes = signal<CanjeRecompensa[]>([]);
 
   /** Signal de estado que indica si hay una consulta en curso */
@@ -30,10 +29,7 @@ export class RecompensaService {
   /** Signal que contiene mensajes de error en caso de fallo */
   readonly error = signal<string | null>(null);
 
-  /**
-   * Carga el catalogo de recompensas desde Supabase.
-   * Si no hay tabla dedicada o esta vacia, recurre a los productos de candy que posean costo en puntos.
-   */
+  //Carga el catalogo de recompensas desde Supabase
   async cargarRecompensas(): Promise<void> {
     this.cargando.set(true);
     this.error.set(null);

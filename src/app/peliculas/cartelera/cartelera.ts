@@ -7,6 +7,9 @@ import { AuthService } from '../../core/services/auth';
 import { CompraStore } from '../../core/services/compra.store';
 import { NotificacionService } from '../../core/services/notificacion.service';
 
+// Componente principal de la cartelera publica del cine.
+// Permite buscar peliculas por titulo, filtrar por genero, ver el Top 3 mas taquillero,
+// explorar peliculas en preventa (RN-11) y proximos estrenos (RF-09).
 @Component({
   imports: [PeliculaCard],
   selector: 'app-cartelera',
@@ -20,12 +23,14 @@ export class Cartelera implements OnInit, OnDestroy {
   private readonly compraStore = inject(CompraStore);
   private readonly notificacionService = inject(NotificacionService);
 
+  // Listener para refrescar catalogo y notificaciones al volver a enfocar la ventana
   private focusHandler = async () => {
     await this.store.load();
     this.notificacionService.verificarCambiosPreventa(this.peliculas());
   };
 
   constructor() {
+    // Al volver a la portada, se reinicia cualquier carrito inconcluso
     this.compraStore.limpiarCarrito();
   }
 
@@ -36,6 +41,7 @@ export class Cartelera implements OnInit, OnDestroy {
     if (typeof window !== 'undefined') {
       window.addEventListener('focus', this.focusHandler);
     }
+    // Si el usuario es empleado o admin, redirigir a sus paneles
     const rol = await this.authService.obtenerRol();
     if (rol === 'EMPLEADO') {
       this.router.navigate(['/perfil']);
@@ -58,64 +64,63 @@ export class Cartelera implements OnInit, OnDestroy {
   protected readonly topPeliculas = this.store.topPeliculas;
   protected readonly cargando = this.store.cargando;
 
-  // RN-11: Películas en Preventa
+  // Peliculas en preventa anticipada (RN-11)
   readonly peliculasPreventa = computed(() => {
     return this.peliculas().filter(p => p.en_preventa === true);
   });
 
-  // RF-09: Próximos Estrenos (excluye preventas y estrenos ya disponibles)
+  // Proximos estrenos con fecha futura de debut en sala (RF-09)
   readonly proximosEstrenos = computed(() => {
     const hoyStr = new Date().toISOString().split('T')[0];
     return this.peliculas().filter(p => !p.en_preventa && p.fecha_estreno && p.fecha_estreno > hoyStr);
   });
 
-  // 1. Signal para el texto que escribe el usuario en el buscador
+  // Texto ingresado por el usuario en el buscador
   terminoBusqueda = signal<string>('');
 
-  // 2. Signal para el género seleccionado (por defecto 'TODOS')
+  // Categoria de genero seleccionada para el filtro (o 'TODOS')
   generoSeleccionado = signal<string>('TODOS');
 
-  // 3. Computed Signal para obtener la lista única de géneros disponibles
+  // Computed Signal con los generos unicos presentes en la cartelera
   generosDisponibles = computed(() => {
     const todosLosGeneros = this.peliculas().flatMap((p) => p.generos);
     return ['TODOS', ...new Set(todosLosGeneros)];
   });
 
-  // 4. Computed Signal: filtra cartelera regular (excluyendo preventas y próximos estrenos)
+  // Computed Signal que filtra la cartelera activa por termino de busqueda y genero
   peliculasFiltradas = computed(() => {
     const termino = this.terminoBusqueda().toLowerCase().trim();
     const genero = this.generoSeleccionado();
     const hoyStr = new Date().toISOString().split('T')[0];
 
     return this.peliculas().filter((p) => {
-      // Excluir preventas y próximos estrenos de la cartelera general
+      // Excluir preventas y proximos estrenos de la grilla de cartelera en emision
       if (p.en_preventa) return false;
       if (p.fecha_estreno && p.fecha_estreno > hoyStr) return false;
 
-      // Coincidencia por título
       const coincideTitulo = p.titulo.toLowerCase().includes(termino);
-      // Coincidencia por género (o si eligió 'TODOS')
-      const coincideGenero =
-        genero === 'TODOS' || p.generos.includes(genero);
+      const coincideGenero = genero === 'TODOS' || p.generos.includes(genero);
       return coincideTitulo && coincideGenero;
     });
   });
 
-  // Métodos para actualizar las señales cuando el usuario interactúa
+  // Actualiza el termino de busqueda reactivo
   onBuscar(evento: Event): void {
     const input = evento.target as HTMLInputElement;
     this.terminoBusqueda.set(input.value);
   }
 
+  // Actualiza el genero seleccionado en la barra de filtros
   onSeleccionarGenero(genero: string): void {
     this.generoSeleccionado.set(genero);
   }
 
+  // Navega a la vista de detalle de la pelicula seleccionada
   onPeliculaSeleccionada(pelicula: Pelicula): void {
     this.router.navigate(['/pelicula', pelicula.id]);
   }
 
-  // Suscripción a alertas de estreno
+  // Activa o cancela la alerta de preventa/estreno con la Web Notification API
   async toggleAlerta(pelicula: Pelicula, event?: Event): Promise<void> {
     if (event) {
       event.stopPropagation();
@@ -129,12 +134,14 @@ export class Cartelera implements OnInit, OnDestroy {
     await this.notificacionService.toggleSuscripcion(pelicula.id, pelicula.titulo);
   }
 
+  // Consulta si el usuario ya esta suscripto a los recordatorios de esta pelicula
   estaSuscrito(peliculaId: string): boolean {
     return this.notificacionService.estaSuscrito(peliculaId);
   }
 
+  // Formatea la fecha de estreno en formato amigable (ej. "15 OCT")
   formatearFechaEstreno(fechaStr?: string): string {
-    if (!fechaStr) return 'Próximamente';
+    if (!fechaStr) return 'Proximamente';
     const partes = fechaStr.split('-');
     if (partes.length === 3) {
       const meses = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];

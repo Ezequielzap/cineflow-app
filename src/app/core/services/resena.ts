@@ -1,24 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from './supabase';
 
-/**
- * Entidad que modela una calificacion y resena comunitaria emitida sobre una pelicula.
- * Mapea contra la tabla `public.resenas` en Supabase.
- */
+//modela una calificacion y resena comunitaria emitida sobre una pelicula
 export interface Resena {
-  /** Identificador unico de la resena */
   id: string;
-  /** UUID de la pelicula evaluada */
   pelicula_id: string;
-  /** UUID del usuario autor de la opinion */
   usuario_id: string;
-  /** Puntuacion otorgada (entero de 1 a 5 estrellas) */
   estrellas: number;
-  /** Contenido textual de la critica u opinion */
   comentario: string;
-  /** Marca temporal de publicacion */
   created_at: string;
-  /** Datos desnormalizados del autor para mostrar en la interfaz */
   usuario?: {
     nombre: string;
     apellido?: string;

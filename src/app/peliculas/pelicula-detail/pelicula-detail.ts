@@ -7,13 +7,15 @@ import { ResenaService, Resena } from '../../core/services/resena';
 import { AuthService } from '../../core/services/auth';
 import { DatePipe, DecimalPipe, UpperCasePipe } from '@angular/common';
 
+// Opcion de dia para la barra horizontal de seleccion de fecha
 export interface DiaOpcion {
-  fechaKey: string;        // "2026-10-07"
-  diaNombre: string;       // "HOY", "JUE", "VIE", etc.
-  fechaCorta: string;      // "8/OCT"
+  fechaKey: string;
+  diaNombre: string;
+  fechaCorta: string;
   esHoy: boolean;
 }
 
+// Agrupacion de funciones bajo una misma experiencia tecnica (formato e idioma)
 export interface GrupoExperiencia {
   clave: string;
   formato: string;
@@ -22,6 +24,9 @@ export interface GrupoExperiencia {
   funciones: Funcion[];
 }
 
+// Componente de detalle de pelicula.
+// Permite consultar sinopsis, ficha tecnica, seleccionar funciones por dia y experiencia,
+// y publicar opiniones y calificaciones bajo la regla de Comprador Verificado.
 @Component({
   selector: 'app-pelicula-detail',
   imports: [RouterLink, DatePipe, DecimalPipe, UpperCasePipe],
@@ -30,6 +35,7 @@ export interface GrupoExperiencia {
 })
 export class PeliculaDetail implements OnInit, OnDestroy {
 
+  // ID de la pelicula proveniente del parametro de ruta
   peliculaId = input.required<string>();
 
   private readonly store = inject(PeliculaStore);
@@ -38,7 +44,7 @@ export class PeliculaDetail implements OnInit, OnDestroy {
   readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
-  // Película activa buscada en memoria
+  // Pelicula activa recuperada del Store en memoria
   pelicula = computed(() => this.store.find(this.peliculaId()));
 
   // Atajos directos a las Signals de funciones
@@ -48,16 +54,16 @@ export class PeliculaDetail implements OnInit, OnDestroy {
   // Signal para la fecha seleccionada (por defecto hoy)
   readonly diaSeleccionado = signal<string>(this.formatearFechaKey(new Date()));
 
-  // Signal para la función que el usuario seleccione
+  // Funcion cinematografica elegida para avanzar a sala
   funcionSeleccionada = signal<Funcion | null>(null);
 
-  // Estados de Reseñas y Calificaciones (RF-08, RF-32)
+  // Estados reactivos de resenas y calificaciones
   readonly resenas = signal<Resena[]>([]);
   readonly cargandoResenas = signal<boolean>(true);
   readonly esComprador = signal<boolean>(false);
   readonly miResena = signal<Resena | null>(null);
 
-  // Formulario de Calificación
+  // Formulario interactivo de resenas
   readonly estrellasSeleccionadas = signal<number>(5);
   readonly estrellasHover = signal<number>(0);
   readonly comentarioInput = signal<string>('');
@@ -66,7 +72,7 @@ export class PeliculaDetail implements OnInit, OnDestroy {
   readonly mensajeResenaError = signal<string | null>(null);
   readonly editandoResena = signal<boolean>(false);
 
-  // Métricas de Calificaciones
+  // Promedio ponderado de estrellas (1 decimal)
   readonly promedioCalificacion = computed<string | null>(() => {
     const list = this.resenas();
     if (!list || list.length === 0) return null;
@@ -74,19 +80,21 @@ export class PeliculaDetail implements OnInit, OnDestroy {
     return (suma / list.length).toFixed(1);
   });
 
+  // Total de opiniones registradas
   readonly totalCalificaciones = computed<number>(() => this.resenas().length);
 
-  // Generador dinámico de los próximos 7 días estilo Cinemark / Hoyts (adaptado a preventas)
+  // Genera dinamicamente los proximos 7 dias para la barra de seleccion
+  // Si la pelicula esta en preventa con fecha futura, arranca a partir del dia del estreno
   readonly diasDisponibles = computed<DiaOpcion[]>(() => {
     const p = this.pelicula();
     const lista: DiaOpcion[] = [];
-    const diasSemanaNombres = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
+    const diasSemanaNombres = ['DOM', 'LUN', 'MAR', 'MIE', 'JUE', 'VIE', 'SAB'];
     const mesesNombres = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
     
     let base = new Date();
     let esPreventaFutura = false;
 
-    // Si es preventa y tiene fecha_estreno futura, las fechas arrancan en el día del estreno
+    // Si es preventa y tiene fecha_estreno futura, las fechas arrancan en el dia del estreno
     if (p?.en_preventa && p.fecha_estreno) {
       const [y, m, d] = p.fecha_estreno.split('-').map(Number);
       if (y && m && d) {
@@ -119,7 +127,7 @@ export class PeliculaDetail implements OnInit, OnDestroy {
     return lista;
   });
 
-  // Agrupación de funciones por Formato e Idioma
+  // Agrupa las funciones del dia seleccionado por formato e idioma (2D, 3D, 4D, etc.)
   readonly gruposExperiencia = computed<GrupoExperiencia[]>(() => {
     const fechaFiltro = this.diaSeleccionado();
     const lista = this.funciones();
@@ -188,6 +196,7 @@ export class PeliculaDetail implements OnInit, OnDestroy {
   }
 
   constructor() {
+    // Escucha cambios en el ID de la pelicula para recargar funciones y resenas
     effect(async () => {
       const id = this.peliculaId();
       if (id) {
@@ -197,7 +206,7 @@ export class PeliculaDetail implements OnInit, OnDestroy {
       }
     });
 
-    // Sincroniza el día seleccionado con el primer día habilitado (ej. fecha de estreno si es preventa)
+    // Sincroniza el dia seleccionado con el primer dia disponible en la lista
     effect(() => {
       const dias = this.diasDisponibles();
       if (dias.length > 0) {
@@ -209,7 +218,7 @@ export class PeliculaDetail implements OnInit, OnDestroy {
     });
   }
 
-  // Carga de opiniones y cálculo de estado del usuario
+  // Carga las resenas de la pelicula y detecta si el usuario ya opino
   async cargarResenas(peliculaId: string): Promise<void> {
     this.cargandoResenas.set(true);
     const lista = await this.resenaService.obtenerPorPelicula(peliculaId);
@@ -229,7 +238,7 @@ export class PeliculaDetail implements OnInit, OnDestroy {
     this.cargandoResenas.set(false);
   }
 
-  // Solo compradores con órdenes PAGADAS de esta película pueden calificar
+  // Valida si el usuario compro entradas para habilitar el formulario de resena
   async verificarPermisoResena(): Promise<void> {
     const user = this.authService.usuario();
     const peli = this.pelicula();
@@ -241,6 +250,7 @@ export class PeliculaDetail implements OnInit, OnDestroy {
     this.esComprador.set(puede);
   }
 
+  // Cambia el dia seleccionado en la barra de fechas
   seleccionarDia(fechaKey: string): void {
     this.diaSeleccionado.set(fechaKey);
     const actual = this.funcionSeleccionada();
@@ -249,26 +259,29 @@ export class PeliculaDetail implements OnInit, OnDestroy {
     }
   }
 
+  // Marca una funcion especifica
   onSeleccionarFuncion(funcion: Funcion): void {
     this.funcionSeleccionada.set(funcion);
   }
 
+  // Navega al mapa interactivo de butacas de la funcion
   irASeleccionButacas(): void {
     const seleccion = this.funcionSeleccionada();
     if (!seleccion) return;
     this.router.navigate(['/butacas', seleccion.id]);
   }
 
-  // Interacción del selector de estrellas
+  // Gestion del hover en las estrellas de calificacion
   setHover(val: number): void {
     this.estrellasHover.set(val);
   }
 
+  // Fija el puntaje en estrellas
   setCalificacion(val: number): void {
     this.estrellasSeleccionadas.set(val);
   }
 
-  // Enviar reseña
+  // Envia una nueva resena o actualiza la existente
   async enviarResena(): Promise<void> {
     const user = this.authService.usuario();
     const peliId = this.peliculaId();
@@ -276,7 +289,7 @@ export class PeliculaDetail implements OnInit, OnDestroy {
 
     const comentario = this.comentarioInput().trim();
     if (!comentario) {
-      this.mensajeResenaError.set('Por favor escribí una opinión o comentario sobre la película.');
+      this.mensajeResenaError.set('Por favor escribi una opinion o comentario sobre la pelicula.');
       return;
     }
 
@@ -294,19 +307,20 @@ export class PeliculaDetail implements OnInit, OnDestroy {
     );
 
     if (error) {
-      this.mensajeResenaError.set('Ocurrió un error al guardar tu reseña.');
+      this.mensajeResenaError.set('Ocurrio un error al guardar tu resena.');
     } else {
-      this.mensajeResenaExito.set(existenteId ? '¡Tu opinión fue actualizada con éxito!' : '¡Gracias por compartir tu opinión!');
+      this.mensajeResenaExito.set(existenteId ? 'Tu opinion fue actualizada con exito.' : 'Gracias por compartir tu opinion.');
       this.editandoResena.set(false);
       await this.cargarResenas(peliId);
     }
     this.enviandoResena.set(false);
   }
 
+  // Elimina la resena del usuario logueado
   async eliminarMiResena(): Promise<void> {
     const res = this.miResena();
     if (!res) return;
-    if (!confirm('¿Deseás eliminar tu opinión para esta película?')) return;
+    if (!confirm('Deseas eliminar tu opinion para esta pelicula?')) return;
 
     await this.resenaService.eliminarResena(res.id);
     this.miResena.set(null);
@@ -316,6 +330,7 @@ export class PeliculaDetail implements OnInit, OnDestroy {
     await this.cargarResenas(this.peliculaId());
   }
 
+  // Convierte un objeto Date a formato YYYY-MM-DD
   private formatearFechaKey(d: Date): string {
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');
