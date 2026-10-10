@@ -6,7 +6,6 @@
 * **Alumno:** Hernan Ezequiel Zapata
 * **Comision:** 141 - Segundo Cuatrimestre 2026
 * **Docentes a cargo:** Lic. Ricardo Gaston Plazas - Manuel Quintana
-* **Repositorio oficial:** https://github.com/Ezequielzap/HERNAN-ZAPATA-TP1-PROG4-2026-C2
 * **Aplicacion desplegada en produccion (Vercel):** https://hernan-zapata-tp-1-prog-4-2026-c2.vercel.app
 
 ---
@@ -150,7 +149,7 @@ src/
    ```
 4. Iniciar el servidor de desarrollo local:
    ```bash
-   npm start
+   ng serve
    ```
 5. Abrir el navegador en `http://localhost:4200`.
 
