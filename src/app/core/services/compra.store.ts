@@ -141,14 +141,17 @@ export class CompraStore {
    */
   obtenerItemsCandyCompletos(catalogo: ProductoCandy[]): ItemCandyResumen[] {
     const cantidades = this.cantidadesCandy();
-    return Object.entries(cantidades).map(([id, cant]) => {
-      const prod = catalogo.find(p => p.id === id)!;
-      return {
-        producto: prod,
-        cantidad: cant,
-        subtotal: Number(prod.precio) * cant,
-      };
-    });
+    return Object.entries(cantidades)
+      .map(([id, cant]) => {
+        const prod = catalogo.find(p => p.id === id);
+        if (!prod) return null;
+        return {
+          producto: prod,
+          cantidad: cant,
+          subtotal: Number(prod.precio) * cant,
+        };
+      })
+      .filter((item): item is ItemCandyResumen => item !== null);
   }
 
   /**
