@@ -397,7 +397,7 @@ export class AdminPanel implements OnInit, OnDestroy {
     }
 
     const generosArray = this.formGeneros()
-      ? this.formGeneros().split(',').map(g => g.trim()).filter(Boolean)
+      ? this.formGeneros().split(',').map(g => g.replace(/[\r\n]+/g, '').trim()).filter(Boolean)
       : [];
     const formatoVal = this.formFormato() || '2D';
     const idiomaVal = (this.formIdioma() || 'CASTELLANO').toUpperCase();

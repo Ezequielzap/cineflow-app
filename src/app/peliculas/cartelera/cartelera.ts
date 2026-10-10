@@ -81,16 +81,38 @@ export class Cartelera implements OnInit, OnDestroy {
   // Categoria de genero seleccionada para el filtro (o 'TODOS')
   generoSeleccionado = signal<string>('TODOS');
 
-  // Computed Signal con los generos unicos presentes en la cartelera
+  // Normaliza cadenas removiendo saltos de linea, espacios y tildes para comparacion robusta
+  private normalizarTexto(txt: string): string {
+    return (txt || '')
+      .replace(/[\r\n]+/g, '')
+      .trim()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+  }
+
+  // Computed Signal con los generos unicos presentes en la cartelera (sin duplicados por formato o tildes)
   generosDisponibles = computed(() => {
-    const todosLosGeneros = this.peliculas().flatMap((p) => p.generos);
-    return ['TODOS', ...new Set(todosLosGeneros)];
+    const mapa = new Map<string, string>();
+    for (const p of this.peliculas()) {
+      for (const g of (p.generos || [])) {
+        const limpio = (g || '').replace(/[\r\n]+/g, '').trim();
+        if (!limpio) continue;
+        const norm = this.normalizarTexto(limpio);
+        // Priorizar la version con tilde para visualizacion estetica
+        if (!mapa.has(norm) || /[áéíóúÁÉÍÓÚ]/.test(limpio)) {
+          mapa.set(norm, limpio);
+        }
+      }
+    }
+    return ['TODOS', ...Array.from(mapa.values())];
   });
 
   // Computed Signal que filtra la cartelera activa por termino de busqueda y genero
   peliculasFiltradas = computed(() => {
-    const termino = this.terminoBusqueda().toLowerCase().trim();
+    const termino = this.normalizarTexto(this.terminoBusqueda());
     const genero = this.generoSeleccionado();
+    const generoNorm = this.normalizarTexto(genero);
     const hoyStr = new Date().toISOString().split('T')[0];
 
     return this.peliculas().filter((p) => {
@@ -98,8 +120,10 @@ export class Cartelera implements OnInit, OnDestroy {
       if (p.en_preventa) return false;
       if (p.fecha_estreno && p.fecha_estreno > hoyStr) return false;
 
-      const coincideTitulo = p.titulo.toLowerCase().includes(termino);
-      const coincideGenero = genero === 'TODOS' || p.generos.includes(genero);
+      const coincideTitulo = this.normalizarTexto(p.titulo).includes(termino);
+      const coincideGenero = genero === 'TODOS' || (p.generos || []).some(g => {
+        return this.normalizarTexto(g) === generoNorm;
+      });
       return coincideTitulo && coincideGenero;
     });
   });
@@ -110,9 +134,13 @@ export class Cartelera implements OnInit, OnDestroy {
     this.terminoBusqueda.set(input.value);
   }
 
-  // Actualiza el genero seleccionado en la barra de filtros
+  // Actualiza el genero seleccionado en la barra de filtros (permite alternar con TODOS)
   onSeleccionarGenero(genero: string): void {
-    this.generoSeleccionado.set(genero);
+    if (this.generoSeleccionado() === genero && genero !== 'TODOS') {
+      this.generoSeleccionado.set('TODOS');
+    } else {
+      this.generoSeleccionado.set(genero);
+    }
   }
 
   // Navega a la vista de detalle de la pelicula seleccionada
