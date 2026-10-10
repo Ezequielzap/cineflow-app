@@ -2,16 +2,27 @@ import { Injectable, inject, signal } from '@angular/core';
 import { SupabaseService } from './supabase';
 import { ProductoCandy } from '../models/candy.model';
 
+/**
+ * Servicio encargado de la consulta y gestion del catalogo del Candy Bar (confiteria y combos).
+ * Mantiene el listado de productos activos en una Signal para consumo reactivo en la tienda.
+ */
 @Injectable({
   providedIn: 'root',
 })
 export class CandyService {
+  /** Inyeccion del cliente de Supabase */
   private readonly supabase = inject(SupabaseService);
 
+  /** Signal reactiva que mantiene los productos disponibles del Candy Bar */
   readonly productos = signal<ProductoCandy[]>([]);
+
+  /** Signal de estado que indica si la carga de articulos esta en curso */
   readonly cargando = signal<boolean>(false);
 
-  // Trae los 10 productos oficiales de Supabase
+  /**
+   * Consulta en Supabase todos los articulos activos de la tabla `productos_candy`,
+   * ordenados descendentemente por precio, y actualiza la signal `productos`.
+   */
   async cargarProductos(): Promise<void> {
     this.cargando.set(true);
 

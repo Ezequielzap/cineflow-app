@@ -3,54 +3,85 @@ import { SupabaseService } from './supabase';
 import { User } from '@supabase/supabase-js';
 import { Router } from '@angular/router';
 
+/**
+ * Objeto de transferencia de datos (DTO) para el alta de un nuevo usuario en el sistema.
+ * Contiene tanto los datos basicos de credenciales como los atributos personales del perfil.
+ */
 export interface RegistroUsuarioDTO {
+  /** Correo electronico que oficia como identificador unico de login */
   email: string;
+  /** Clave de acceso en texto plano para envio seguro por canal HTTPS */
   password: string;
+  /** Nombre de pila del usuario */
   nombre: string;
+  /** Apellido del usuario */
   apellido: string;
+  /** Fecha de nacimiento en formato YYYY-MM-DD (validada contra RN-07 y RN-09) */
   fechaNacimiento: string;
+  /** Grupo y factor sanguineo (atributo de dominio) */
   tipoSangre: string;
+  /** Color de ojos del usuario */
   colorOjos: string;
+  /** Cantidad de dias anuales de vacaciones */
   diasVacaciones: number;
 }
 
+/**
+ * Servicio central de autenticacion, control de sesiones y gestion de roles de usuario.
+ * Utiliza Angular Signals para reactividad inmediata de la sesion en toda la aplicacion.
+ * Interactua con Supabase Auth (JWT) y con la tabla relacional `public.usuarios`.
+ */
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
+  /** Inyeccion del cliente de conexion de Supabase */
   private supabaseService = inject(SupabaseService);
 
-  // 1. Signal reactivo que guarda el usuario actualmente conectado
+  /** Signal interna que mantiene el usuario actualmente autenticado (o null) */
   private _usuario = signal<User | null>(null);
 
-  // Lectura pública del usuario
+  /** Signal de solo lectura expuesta publicamente para consulta de sesion */
   readonly usuario = this._usuario.asReadonly();
 
-  // 2. Computed para saber rápidamente si hay alguien logueado
+  /** Computed Signal: Indica de forma booleana si existe una sesion activa */
   readonly estaAutenticado = computed(() => this._usuario() !== null);
 
+  /** Inyeccion del enrutador de Angular para redirecciones tras login/logout */
   private router = inject(Router);
 
+  /** Signal reactiva que mantiene el saldo de puntos de fidelizacion del usuario (RN-10) */
   readonly puntosFidelidad = signal<number>(0);
+
+  /** Signal reactiva que mantiene el rol del usuario ('CLIENTE', 'EMPLEADO', 'ADMIN') */
   readonly rol = signal<'CLIENTE' | 'EMPLEADO' | 'ADMIN' | null>(null);
 
+  /** Computed Signal: Determina si el usuario tiene privilegios operativos de personal */
   readonly esEmpleado = computed(() => this.rol() === 'EMPLEADO' || this.rol() === 'ADMIN');
+
+  /** Computed Signal: Determina si el usuario tiene rol exclusivo de Administrador */
   readonly esAdmin = computed(() => this.rol() === 'ADMIN');
 
+  /** Promesa de inicializacion que garantiza la lectura de la sesion antes de ejecutar guards */
   private inicializacionPromise: Promise<void>;
 
+  /**
+   * Inicializa el servicio, carga la sesion almacenada y suscribe a eventos en tiempo real.
+   */
   constructor() {
     this.inicializacionPromise = this.iniciarSesionActual();
   }
 
-  // Verifica si ya había una sesión guardada en el navegador (Local Storage)
+  /**
+   * Recupera la sesion persistida en el navegador al momento de iniciar la aplicacion.
+   * Si detecta sesion activa, consulta el rol y puntos y aplica redireccion si corresponde.
+   */
   private async iniciarSesionActual() {
     try {
       const { data: { session } } = await this.supabaseService.auth.getSession();
       this._usuario.set(session?.user ?? null);
       if (session?.user) {
         await this.refrescarPerfil();
-        // Si el usuario es empleado o admin y entra en la raíz o login, redirigir a su panel
         const currentUrl = this.router.url;
         if (this.rol() === 'EMPLEADO' && (currentUrl === '/' || currentUrl === '' || currentUrl === '/login')) {
           this.router.navigate(['/perfil']);
@@ -59,10 +90,10 @@ export class AuthService {
         }
       }
     } catch (e) {
-      console.error('Error al inicializar sesión:', e);
+      console.error('Error al inicializar sesion:', e);
     }
 
-    // Escucha cambios en tiempo real (login, logout, token expirado)
+    // Escucha eventos de autenticacion en tiempo real (login, logout, refresco de token)
     this.supabaseService.auth.onAuthStateChange(async (_event, session) => {
       this._usuario.set(session?.user ?? null);
       if (session?.user) {
@@ -80,18 +111,26 @@ export class AuthService {
     });
   }
 
-  // Esperar a que se termine la lectura inicial de la sesión almacenada
+  /**
+   * Espera asincronamente a que se complete la verificacion inicial de la sesion.
+   * Utilizado por los Route Guards para evitar condiciones de carrera.
+   */
   async esperarSesion(): Promise<void> {
     await this.inicializacionPromise;
   }
 
-  // Obtener el usuario una vez que la sesión inicial fue verificada
+  /**
+   * Obtiene el objeto de usuario una vez que la lectura inicial fue confirmada.
+   * @returns El usuario de Supabase o `null`.
+   */
   async obtenerUsuario(): Promise<User | null> {
     await this.inicializacionPromise;
     return this._usuario();
   }
 
-  // Consulta el saldo actualizado de puntos y el rol en la tabla usuarios
+  /**
+   * Sincroniza el rol y el saldo de puntos de fidelizacion consultando la tabla `public.usuarios`.
+   */
   async refrescarPerfil() {
     const u = this._usuario();
     if (!u) {
@@ -115,19 +154,29 @@ export class AuthService {
     }
   }
 
-  // Alias para compatibilidad con llamadas existentes
+  /**
+   * Metodo alias para refrescar el saldo de puntos de fidelidad en la interfaz.
+   */
   async refrescarPuntos() {
     return this.refrescarPerfil();
   }
 
+  /**
+   * Devuelve el rol actual del usuario autenticado, resolviendo la inicializacion si fuera necesario.
+   * @returns Rol asignado ('CLIENTE', 'EMPLEADO', 'ADMIN') o `null` si es anonimo.
+   */
   async obtenerRol(): Promise<'CLIENTE' | 'EMPLEADO' | 'ADMIN' | null> {
     await this.inicializacionPromise;
     if (this.rol()) return this.rol();
     await this.refrescarPerfil();
     return this.rol();
   }
-  
-  // Registrar un nuevo usuario con todos los atributos de dominio obligatorios
+
+  /**
+   * Da de alta un nuevo usuario en Supabase Auth y persiste de inmediato su registro en `public.usuarios`.
+   * @param datos Informacion completa del formulario de registro (DTO).
+   * @returns Objeto de respuesta de Supabase con los datos del usuario registrado.
+   */
   async registrarse(datos: RegistroUsuarioDTO) {
     const { data, error } = await this.supabaseService.auth.signUp({
       email: datos.email,
@@ -169,7 +218,12 @@ export class AuthService {
     return data;
   }
 
-  // Iniciar sesión con Email y Contraseña
+  /**
+   * Inicia sesion mediante credenciales tradicionales (Email y Contrasena).
+   * @param email Correo electronico registrado.
+   * @param password Clave de acceso.
+   * @returns Respuesta de autenticacion con la sesion y token JWT generado.
+   */
   async iniciarSesion(email: string, password: string) {
     const { data, error } = await this.supabaseService.auth.signInWithPassword({
       email,
@@ -187,7 +241,10 @@ export class AuthService {
     return data;
   }
 
-  // Iniciar sesión o registrarse con proveedor OAuth (Google o GitHub)
+  /**
+   * Dispara el flujo de inicio de sesion federado con proveedores OAuth (Google o GitHub).
+   * @param proveedor Nombre del proveedor externo admitido ('google' | 'github').
+   */
   async iniciarSesionConOAuth(proveedor: 'google' | 'github') {
     const { data, error } = await this.supabaseService.auth.signInWithOAuth({
       provider: proveedor,
@@ -203,7 +260,9 @@ export class AuthService {
     return data;
   }
 
-  // Cerrar la sesión
+  /**
+   * Cierra la sesion activa en Supabase, destruye el estado reactivo local y redirige a la raiz.
+   */
   async cerrarSesion() {
     const { error } = await this.supabaseService.auth.signOut();
     if (error) {

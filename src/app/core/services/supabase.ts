@@ -1,76 +1,68 @@
-import { Injectable } from "@angular/core";
-import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { Injectable } from '@angular/core';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { environment } from '../../../environments/environment';
 
-//Trae la URL y la Clave secreta que guardaste antes en environment.ts
-import { environment } from "../../../environments/environment";
-
-//Le dice a Angular que este servicio es único y global (Singleton).
+/**
+ * Servicio Singleton de infraestructura para la conexion con la plataforma Supabase.
+ * Inicializa y expone la instancia de cliente de Supabase (`SupabaseClient`) utilizando
+ * las credenciales publicas configuradas en los environments del proyecto.
+ */
 @Injectable({
-    providedIn: 'root',
+  providedIn: 'root',
 })
 export class SupabaseService {
-    //varienble privada que guarda la conexion activa con supabase
-    private clientInstance: SupabaseClient;
+  /** Instancia privada que mantiene la conexion activa con Supabase */
+  private clientInstance: SupabaseClient;
 
+  /**
+   * Inicializa la conexion con Supabase utilizando `supabaseUrl` y `supabaseAnonKey`.
+   * Se ejecuta una unica vez al instanciarse el servicio.
+   */
+  constructor() {
+    this.clientInstance = createClient(
+      environment.supabaseUrl,
+      environment.supabaseAnonKey
+    );
+  }
 
-    constructor() {
-        //al arrancar la app , abre la conexion usando tu URL y anonKey
-        //Se ejecuta una sola vez en el constructor para encender la conexión con tu base de datos de Supabase.
-        this.clientInstance = createClient(
-            environment.supabaseUrl,
-            environment.supabaseAnonKey
-        );
-    }
-    //1.atajo para obtener el clente completo si hiciera falta
-    get cliente(): SupabaseClient {
-        return this.clientInstance;
-    }
+  /**
+   * Proporciona acceso directo a la instancia completa del cliente de Supabase.
+   * @returns La instancia de `SupabaseClient`.
+   */
+  get cliente(): SupabaseClient {
+    return this.clientInstance;
+  }
 
-    //2.atajo para manejar login , registro y sesiones
-    get auth() {
-        return this.clientInstance.auth;
-    }
+  /**
+   * Acceso al modulo de autenticacion de Supabase (registro, inicio de sesion, OAuth, JWT).
+   */
+  get auth() {
+    return this.clientInstance.auth;
+  }
 
-    //3.atajo para consultar cualquier tabla (peliculas , salas, etc)
-    from(table: string) {
-        return this.clientInstance.from(table);
-    }
+  /**
+   * Genera un constructor de consultas (Query Builder) para una tabla especifica de PostgreSQL.
+   * @param table Nombre de la tabla de la base de datos (ej. 'peliculas', 'funciones', 'ordenes_compra').
+   * @returns Constructor de consulta de Supabase para realizar SELECT, INSERT, UPDATE o DELETE.
+   */
+  from(table: string) {
+    return this.clientInstance.from(table);
+  }
 
-    //4. atajo para canales y suscripciones en tiempo real
-    channel(name: string) {
-        return this.clientInstance.channel(name);
-    }
+  /**
+   * Crea o suscribe a un canal de comunicacion bidireccional en tiempo real (WebSockets / Realtime).
+   * Utilizado para sincronizacion de butacas en vivo entre multiples clientes concurrentes.
+   * @param name Nombre identificador del canal en tiempo real.
+   */
+  channel(name: string) {
+    return this.clientInstance.channel(name);
+  }
 
-    removeChannel(channel: any) {
-        return this.clientInstance.removeChannel(channel);
-    }
+  /**
+   * Desconecta y elimina un canal en tiempo real previamente abierto.
+   * @param channel Canal a remover para liberar recursos de red.
+   */
+  removeChannel(channel: any) {
+    return this.clientInstance.removeChannel(channel);
+  }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

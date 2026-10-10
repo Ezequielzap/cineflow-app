@@ -2,12 +2,19 @@ import { Injectable, inject, signal } from '@angular/core';
 import { SupabaseService } from './supabase';
 import { AuthService } from './auth';
 
+/**
+ * Item de confiteria desglosado para verificacion de entrega por personal de mostrador.
+ */
 export interface ItemCandyValidacion {
   nombre_item: string;
   cantidad: number;
   subtotal: number;
 }
 
+/**
+ * Modelo de datos unificado para la terminal de escaneo de acceso y retiro.
+ * Soporta ordenes de compra comerciales y vouchers de fidelizacion.
+ */
 export interface OrdenValidacionUI {
   id: string;
   email_contacto: string;
@@ -30,6 +37,13 @@ export interface OrdenValidacionUI {
   recompensaNombre?: string;
 }
 
+/**
+ * Servicio que respalda la terminal operativa de empleados y operadores de sala (`/perfil`).
+ * Implementa la regla RN-13:
+ * - Ciclo de vida y unicidad del QR: permite validar de forma atomica e independiente
+ *   el acceso a sala y el retiro de confiteria, invalidando el codigo para usos posteriores.
+ * - Registro de trazabilidad y auditoria inmutable (RN-15).
+ */
 @Injectable({
   providedIn: 'root'
 })
@@ -42,7 +56,11 @@ export class EmpleadoService {
   readonly error = signal<string | null>(null);
   readonly mensajeExito = signal<string | null>(null);
 
-  // RF-23: Busca una orden por QR completo o por Código Manual alfanumérico
+  /**
+   * Busca una orden de compra o voucher de fidelizacion por codigo QR o codigo manual alfanumerico.
+   * @param termino Cadena de texto decodificada del QR o ingresada manualmente en el teclado.
+   * @returns `true` si localizo una orden valida, `false` en caso contrario.
+   */
   async buscarOrden(termino: string): Promise<boolean> {
     const limpio = termino.trim();
     if (!limpio) return false;
@@ -192,7 +210,12 @@ export class EmpleadoService {
     }
   }
 
-  // RF-24: Validar ingreso a sala de forma independiente
+  /**
+   * Valida y autoriza el acceso fisico a sala de forma independiente (RN-13).
+   * Invalida el QR para el concepto de entradas a sala y registra log inmutable de auditoria (RN-15).
+   * @param orden Datos de la orden en verificacion.
+   * @returns `true` si la validacion fue exitosa, `false` si ya estaba validada o fallo.
+   */
   async validarEntradaSala(orden: OrdenValidacionUI): Promise<boolean> {
     if (orden.entrada_validada) {
       this.error.set(`Esta entrada ya fue validada el ${new Date(orden.fecha_validacion_entrada!).toLocaleString()}.`);
@@ -230,7 +253,12 @@ export class EmpleadoService {
     }
   }
 
-  // RF-24: Validar entrega de confitería de forma independiente
+  /**
+   * Valida y confirma la entrega fisica de productos de confiteria en mostrador de forma independiente (RN-13).
+   * Invalida el QR para retiro de candy y registra log inmutable de auditoria (RN-15).
+   * @param orden Datos de la orden o voucher en entrega.
+   * @returns `true` si la entrega fue registrada con exito, `false` en caso contrario.
+   */
   async validarEntregaCandy(orden: OrdenValidacionUI): Promise<boolean> {
     if (orden.candy_entregado) {
       this.error.set(`Este pedido de Candy Bar ya fue entregado el ${new Date(orden.fecha_validacion_candy!).toLocaleString()}.`);

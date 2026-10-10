@@ -3,19 +3,37 @@ import { SupabaseService } from './supabase';
 import { AuthService } from './auth';
 import { Recompensa, CanjeRecompensa } from '../models/recompensa.model';
 
+/**
+ * Servicio que administra el programa de fidelizacion de clientes y canje de beneficios (RN-10).
+ * Permite consultar el catalogo de premios, revisar el historial de canjes con su trazabilidad
+ * y procesar nuevas solicitudes de canje debitando puntos y emitiendo vouchers alfanumericos.
+ */
 @Injectable({
   providedIn: 'root'
 })
 export class RecompensaService {
+  /** Inyeccion del cliente de Supabase */
   private readonly supabase = inject(SupabaseService);
+
+  /** Inyeccion del servicio de autenticacion para consultar y actualizar saldos de puntos */
   private readonly authService = inject(AuthService);
 
+  /** Signal reactiva con las recompensas activas disponibles en el catalogo */
   readonly recompensas = signal<Recompensa[]>([]);
+
+  /** Signal reactiva con el historial de canjes del usuario autenticado */
   readonly misCanjes = signal<CanjeRecompensa[]>([]);
+
+  /** Signal de estado que indica si hay una consulta en curso */
   readonly cargando = signal<boolean>(false);
+
+  /** Signal que contiene mensajes de error en caso de fallo */
   readonly error = signal<string | null>(null);
 
-  // Carga el catálogo de recompensas disponibles
+  /**
+   * Carga el catalogo de recompensas desde Supabase.
+   * Si no hay tabla dedicada o esta vacia, recurre a los productos de candy que posean costo en puntos.
+   */
   async cargarRecompensas(): Promise<void> {
     this.cargando.set(true);
     this.error.set(null);
@@ -41,7 +59,7 @@ export class RecompensaService {
         return;
       }
 
-      // 2. Si no hay tabla 'recompensas' o está vacía, buscamos productos_candy con costo_puntos > 0
+      // 2. Si no hay tabla 'recompensas', buscamos productos_candy con costo_puntos > 0
       const { data: candyData, error: errCandy } = await this.supabase
         .from('productos_candy')
         .select('*')
@@ -71,7 +89,11 @@ export class RecompensaService {
     }
   }
 
-  // Carga el historial de canjes del usuario actual desde public.canjes_recompensa
+  /**
+   * Carga el historial cronologico de canjes del usuario actual.
+   * Cruza la informacion con los logs de auditoria para verificar si el beneficio ya fue entregado por el personal.
+   * @param userId UUID del cliente titular.
+   */
   async cargarMisCanjes(userId: string): Promise<void> {
     try {
       const { data, error } = await this.supabase
@@ -81,7 +103,6 @@ export class RecompensaService {
         .order('created_at', { ascending: false });
 
       if (!error && data) {
-        // Consultar los logs de auditoría para determinar cuáles ya fueron validados y entregados
         const { data: logs } = await this.supabase
           .from('logs_auditoria')
           .select('detalle, fecha_hora')
@@ -105,11 +126,16 @@ export class RecompensaService {
     }
   }
 
-  // Procesa el canje de una recompensa para el usuario autenticado
+  /**
+   * Procesa la transaccion de canje de una recompensa para el cliente logueado.
+   * Valida saldo suficiente, descuenta puntos de la base de datos, registra el canje y genera el voucher alfanumerico.
+   * @param recompensa Beneficio a canjear.
+   * @returns Resultado de la operacion con mensaje y codigo de voucher emitido.
+   */
   async canjearRecompensa(recompensa: Recompensa): Promise<{ exito: boolean; mensaje: string; voucher?: string }> {
     const usuario = this.authService.usuario();
     if (!usuario) {
-      return { exito: false, mensaje: 'Debés iniciar sesión para realizar un canje.' };
+      return { exito: false, mensaje: 'Debes iniciar sesion para realizar un canje.' };
     }
 
     const puntosNecesarios = recompensa.puntos_requeridos || recompensa.costo_puntos || 0;
@@ -118,7 +144,7 @@ export class RecompensaService {
     if (puntosActuales < puntosNecesarios) {
       return {
         exito: false,
-        mensaje: `Puntos insuficientes. Tenés ${puntosActuales} pts y necesitás ${puntosNecesarios} pts.`
+        mensaje: `Puntos insuficientes. Tenes ${puntosActuales} pts y necesitas ${puntosNecesarios} pts.`
       };
     }
 
@@ -146,10 +172,10 @@ export class RecompensaService {
         });
 
       if (errCanje) {
-        console.warn('Aviso: el canje se procesó pero falló el registro en canjes_recompensa:', errCanje);
+        console.warn('Aviso: el canje se proceso pero fallo el registro en canjes_recompensa:', errCanje);
       }
 
-      // 3. Refrescar puntos en el AuthService para actualizar el navbar en tiempo real
+      // 3. Refrescar puntos en el AuthService para actualizar la barra superior en tiempo real
       await this.authService.refrescarPuntos();
 
       // 4. Refrescar lista de canjes
@@ -157,14 +183,14 @@ export class RecompensaService {
 
       return {
         exito: true,
-        mensaje: `¡Canje realizado con éxito! Canjeaste "${recompensa.nombre}".`,
+        mensaje: `Canje realizado con exito. Canjeaste "${recompensa.nombre}".`,
         voucher: tokenVoucher
       };
     } catch (e: any) {
       console.error('Error procesando canje:', e);
       return {
         exito: false,
-        mensaje: e?.message || 'Ocurrió un error al procesar el canje.'
+        mensaje: e?.message || 'Ocurrio un error al procesar el canje.'
       };
     }
   }
