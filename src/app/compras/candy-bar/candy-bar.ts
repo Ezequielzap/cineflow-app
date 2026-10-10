@@ -71,38 +71,34 @@ export class CandyBar implements OnInit, OnDestroy {
     this.categoriaActiva.set(cat);
   }
 
-  // Agrega una unidad del articulo al carrito
-  agregar(id: string): void {
-    this.compraStore.agregarProducto(id);
+  // Metodos del carrito para cada tarjeta de producto
+  obtenerCantidad(productoId: string): number {
+    return this.cantidades()[productoId] || 0;
   }
 
-  // Quita una unidad del articulo del carrito
-  quitar(id: string): void {
-    this.compraStore.quitarProducto(id);
+  sumar(productoId: string): void {
+    this.compraStore.agregarProducto(productoId);
   }
 
-  // Devuelve la cantidad ordenada de un producto
-  getCantidad(id: string): number {
-    return this.cantidades()[id] || 0;
+  restar(productoId: string): void {
+    this.compraStore.quitarProducto(productoId);
   }
 
-  // Navega hacia la pasarela de pago y facturacion (Checkout)
-  continuarAlCheckout(): void {
-    this.router.navigate(['/checkout']);
-  }
-
-  // Omite la compra de comida y continua directamente al Checkout
-  saltarCandy(): void {
-    this.router.navigate(['/checkout']);
-  }
-
-  // Vuelve a la pantalla de seleccion de butacas de la funcion
-  volverAButacas(): void {
+  // Navegacion de retorno
+  volverAtras(): void {
     const f = this.funcion();
     if (f) {
       this.router.navigate(['/butacas', f.id]);
     } else {
       this.router.navigate(['/']);
     }
+  }
+
+  // Continua hacia el checkout
+  continuarAlPago(): void {
+    if (!this.funcion() && this.subtotalCandy() <= 0) {
+      return;
+    }
+    this.router.navigate(['/checkout']);
   }
 }
